@@ -6,6 +6,7 @@ var health := 60
 var speed := 2.2
 var enemy_damage := 8
 var enemy_level := 1
+var is_boss := false
 var enemy_name := "Пляжный головорез"
 var shirt_color := Color(0.65, 0.08, 0.07)
 var skin_color := Color(0.82, 0.19, 0.16)
@@ -22,7 +23,7 @@ var hit_timer := 0.0
 var attack_anim := 0.0
 var name_label: Label3D
 
-func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08)) -> void:
+func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08), boss_value: bool = false) -> void:
     target = player
     game = game_node
     enemy_name = display_name
@@ -30,9 +31,10 @@ func setup(player: Node3D, game_node: Node, display_name: String = "Пляжны
     shirt_color = shirt_tint
     skin_color = skin_tint
     pants_color = pants_tint
-    health = 48 + enemy_level * 12
-    speed = 2.1 + float(mini(enemy_level, 12)) * 0.075
-    enemy_damage = 7 + enemy_level
+    is_boss = boss_value
+    health = 850 if is_boss else 48 + enemy_level * 12
+    speed = 2.65 if is_boss else 2.1 + float(mini(enemy_level, 12)) * 0.075
+    enemy_damage = 24 if is_boss else 7 + enemy_level
 
 func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, color: Color) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -140,9 +142,11 @@ func _ready() -> void:
     name_label.font_size = 48
     name_label.pixel_size = 0.0065
     name_label.outline_size = 8
-    name_label.modulate = Color(1.0, 0.94, 0.78)
+    name_label.modulate = Color(1.0, 0.22, 0.08) if is_boss else Color(1.0, 0.94, 0.78)
     name_label.no_depth_test = true
     avatar.add_child(name_label)
+    if is_boss:
+        avatar.scale = Vector3.ONE * 1.55
 
 func _physics_process(delta: float) -> void:
     if not alive or not is_instance_valid(target):
