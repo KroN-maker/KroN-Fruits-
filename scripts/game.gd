@@ -18,6 +18,7 @@ var stat_sword := 0
 var stat_fruit := 0
 var stats_layer: CanvasLayer
 var stats_summary: Label
+var stats_rows: VBoxContainer
 var stat_button: Button
 var health := 100
 var max_health := 100
@@ -988,8 +989,7 @@ func _spend_stat_point(stat_name: String) -> void:
     _save_game()
     _update_hud()
     if is_instance_valid(stats_layer):
-        var panel := stats_layer.get_child(1).get_child(0) as VBoxContainer
-        _refresh_stats_menu(panel)
+        _refresh_stats_menu()
 
 func _enforce_sea_gates() -> void:
     if not is_instance_valid(player):
@@ -1085,7 +1085,32 @@ func _make_box(node_name: String, pos: Vector3, size: Vector3, color: Color) -> 
     body.add_child(collision)
     add_child(body)
 
+func _distance_to_segment_2d(point: Vector2, start: Vector2, finish: Vector2) -> float:
+    var segment := finish - start
+    var length_sq := segment.length_squared()
+    if length_sq <= 0.0001:
+        return point.distance_to(start)
+    var t := clampf((point - start).dot(segment) / length_sq, 0.0, 1.0)
+    return point.distance_to(start + segment * t)
+
+func _is_bridge_clearance(pos: Vector3) -> bool:
+    var p := Vector2(pos.x, pos.z)
+    var corridors := [
+        [Vector2(19.0, 0.0), Vector2(36.0, 0.0)],
+        [Vector2(-25.0, -7.0), Vector2(-52.0, -7.0)],
+        [Vector2(0.0, -25.0), Vector2(0.0, -41.0)],
+        [Vector2(8.0, -49.0), Vector2(38.0, -43.0)],
+        [Vector2(-48.0, -12.0), Vector2(-50.0, 30.0)]
+    ]
+    for corridor in corridors:
+        if _distance_to_segment_2d(p, corridor[0], corridor[1]) < 6.5:
+            return true
+    return false
+
 func _make_palm(pos: Vector3) -> void:
+    # Keep a wide, unobstructed walking lane on every bridge.
+    if _is_bridge_clearance(pos):
+        return
     var pivot := Node3D.new()
     pivot.position = pos
     add_child(pivot)
@@ -1177,9 +1202,8 @@ func _build_player() -> void:
     _make_block(player_visual, "Torso", Vector3(0.92, 0.95, 0.48), Vector3(0, 0.05, 0), shirt)
     var rounded_head := MeshInstance3D.new()
     rounded_head.name = "RoundedCylinderHead"
-    var rounded_head_mesh := CapsuleMesh.new()
-    rounded_head_mesh.radius = 0.34
-    rounded_head_mesh.height = 0.78
+    var rounded_head_mesh := BoxMesh.new()
+    rounded_head_mesh.size = Vector3(0.72, 0.72, 0.72)
     rounded_head.mesh = rounded_head_mesh
     rounded_head.position = Vector3(0, 0.9, 0)
     var head_material := StandardMaterial3D.new()
@@ -1187,9 +1211,9 @@ func _build_player() -> void:
     head_material.roughness = 0.72
     rounded_head.material_override = head_material
     player_visual.add_child(rounded_head)
-    _make_block(player_visual, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.94, -0.32), Color(0.025, 0.02, 0.018))
-    _make_block(player_visual, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.94, -0.32), Color(0.025, 0.02, 0.018))
-    _make_block(player_visual, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.77, -0.33), Color(0.06, 0.025, 0.02))
+    _make_block(player_visual, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.94, -0.37), Color(0.025, 0.02, 0.018))
+    _make_block(player_visual, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.94, -0.37), Color(0.025, 0.02, 0.018))
+    _make_block(player_visual, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.77, -0.38), Color(0.06, 0.025, 0.02))
     left_arm = Node3D.new()
     left_arm.position = Vector3(-0.62, 0.42, 0)
     player_visual.add_child(left_arm)
