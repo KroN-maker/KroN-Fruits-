@@ -55,6 +55,10 @@ var walk_time := 0.0
 var attack_anim_time := 0.0
 var cast_anim_time := 0.0
 var hurt_anim_time := 0.0
+var palm_nodes: Array[Node3D] = []
+var palm_sway_time := 0.0
+var merchant: Node3D
+var merchant_button: Button
 
 func _ready() -> void:
     randomize()
@@ -99,6 +103,11 @@ func _process(delta: float) -> void:
     if enemies.size() < STARTING_ENEMIES and spawn_timer <= 0.0:
         spawn_timer = 2.0
         _spawn_enemy()
+    palm_sway_time += delta
+    for i in range(palm_nodes.size()):
+        if is_instance_valid(palm_nodes[i]):
+            palm_nodes[i].rotation.z = sin(palm_sway_time * 1.15 + float(i) * 1.7) * 0.045
+            palm_nodes[i].rotation.x = cos(palm_sway_time * 0.85 + float(i) * 1.3) * 0.025
     _update_hud()
 
 func _physics_process(delta: float) -> void:
@@ -123,8 +132,8 @@ func _physics_process(delta: float) -> void:
     if player.is_on_floor():
         player.velocity.y = -0.5
     player.move_and_slide()
-    player.global_position.x = clampf(player.global_position.x, -22.0, 22.0)
-    player.global_position.z = clampf(player.global_position.z, -22.0, 22.0)
+    player.global_position.x = clampf(player.global_position.x, -68.0, 68.0)
+    player.global_position.z = clampf(player.global_position.z, -68.0, 68.0)
     if move_direction.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-move_direction.x, -move_direction.z), delta * 11.0)
     if player_visual:
@@ -159,35 +168,154 @@ func _build_world() -> void:
     environment.background_mode = Environment.BG_SKY
     var sky := Sky.new()
     var sky_material := ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.12, 0.34, 0.68)
-    sky_material.sky_horizon_color = Color(0.62, 0.78, 0.92)
-    sky_material.ground_bottom_color = Color(0.12, 0.18, 0.2)
-    sky_material.ground_horizon_color = Color(0.55, 0.65, 0.7)
+    sky_material.sky_top_color = Color(0.035, 0.16, 0.38)
+    sky_material.sky_horizon_color = Color(0.78, 0.86, 0.92)
+    sky_material.ground_bottom_color = Color(0.08, 0.16, 0.2)
+    sky_material.ground_horizon_color = Color(0.48, 0.66, 0.72)
     sky.sky_material = sky_material
     environment.sky = sky
     environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    environment.ambient_light_color = Color(0.72, 0.82, 1.0)
-    environment.ambient_light_energy = 0.85
+    environment.ambient_light_color = Color(0.78, 0.86, 1.0)
+    environment.ambient_light_energy = 0.95
+    environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    environment.tonemap_exposure = 1.15
+    environment.glow_enabled = true
+    environment.glow_intensity = 0.35
+    environment.ssao_enabled = true
+    environment.ssao_radius = 2.0
+    environment.ssao_intensity = 1.2
     world_environment.environment = environment
     add_child(world_environment)
     var sun := DirectionalLight3D.new()
     sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.25
+    sun.light_energy = 1.35
+    sun.shadow_enabled = true
     add_child(sun)
-    _make_cylinder(25.0, 1.0, Vector3(0, -0.5, 0), Color(0.78, 0.66, 0.43), true)
-    _make_cylinder(18.0, 0.12, Vector3(0, 0.08, 0), Color(0.2, 0.52, 0.25), false)
+
+    # Deep blue ocean surrounding the archipelago.
+    _make_cylinder(105.0, 0.7, Vector3(0, -1.65, 0), Color(0.025, 0.25, 0.42), false)
+    _make_island(Vector3.ZERO, 25.0, Color(0.18, 0.49, 0.22))
+    _make_island(Vector3(43, 0, 0), 13.0, Color(0.24, 0.56, 0.25))
+    _make_island(Vector3(-43, 0, -12), 14.0, Color(0.14, 0.39, 0.18))
+    _make_island(Vector3(0, 0, -49), 16.0, Color(0.43, 0.34, 0.24))
+
+    # Walkable wooden bridges connect all islands.
+    _make_box("Merchant Bridge", Vector3(27.5, 0.12, 0), Vector3(16, 0.38, 4.8), Color(0.43, 0.25, 0.12))
+    _make_box("Jungle Bridge", Vector3(-27.5, 0.12, -7), Vector3(16, 0.38, 4.8), Color(0.43, 0.25, 0.12))
+    _make_box("Volcano Bridge", Vector3(0, 0.12, -33), Vector3(4.8, 0.38, 16), Color(0.43, 0.25, 0.12))
+    for i in range(12):
+        var x := 20.5 + float(i) * 1.25
+        _make_box("Bridge Rail", Vector3(x, 0.65, 2.35), Vector3(0.18, 0.85, 0.18), Color(0.28, 0.16, 0.09))
+        _make_box("Bridge Rail", Vector3(x, 0.65, -2.35), Vector3(0.18, 0.85, 0.18), Color(0.28, 0.16, 0.09))
+
+    # Starting island: temple, palms, rocks and thick undergrowth.
     _make_box("Temple", Vector3(0, 1.35, -13.5), Vector3(8, 2.6, 3.4), Color(0.57, 0.48, 0.36))
     _make_box("Temple Roof", Vector3(0, 2.9, -13.5), Vector3(9, 0.45, 4.1), Color(0.32, 0.24, 0.18))
     for i in range(18):
         var angle := TAU * float(i) / 18.0
         var radius := randf_range(19.0, 22.0)
         _make_palm(Vector3(cos(angle) * radius, 0, sin(angle) * radius))
-    for i in range(7):
+    for i in range(8):
         _make_rock(Vector3(randf_range(-15, 15), 0.25, randf_range(-15, 15)))
-    for i in range(34):
+    for i in range(42):
         var a := randf() * TAU
         var r := randf_range(7.0, 17.0)
         _make_bush(Vector3(cos(a) * r, 0.0, sin(a) * r))
+
+    # Merchant island: market stall, lanterns and a friendly NPC.
+    _make_box("Market Stall", Vector3(43, 1.0, -3.2), Vector3(7, 2, 3.2), Color(0.42, 0.24, 0.12))
+    _make_box("Market Canopy", Vector3(43, 2.35, -3.2), Vector3(8, 0.35, 4.0), Color(0.82, 0.2, 0.12))
+    _make_box("Market Counter", Vector3(43, 0.85, -1.2), Vector3(6, 1.0, 0.8), Color(0.58, 0.34, 0.16))
+    _make_merchant(Vector3(43, 0.0, 1.5))
+    for i in range(9):
+        var a := TAU * float(i) / 9.0
+        _make_palm(Vector3(43 + cos(a) * randf_range(8.0, 10.5), 0, sin(a) * randf_range(8.0, 10.5)))
+
+    # Jungle island: oversized leaves, glowing crystals and ruins.
+    for i in range(22):
+        var a := randf() * TAU
+        var r := randf_range(4.0, 11.0)
+        _make_palm(Vector3(-43 + cos(a) * r, 0, -12 + sin(a) * r))
+    for i in range(12):
+        var crystal := MeshInstance3D.new()
+        var prism := PrismMesh.new()
+        prism.size = Vector3(0.9, randf_range(1.8, 3.4), 0.9)
+        crystal.mesh = prism
+        crystal.position = Vector3(-43 + randf_range(-9, 9), 1.0, -12 + randf_range(-9, 9))
+        crystal.rotation.y = randf() * TAU
+        var cm := StandardMaterial3D.new()
+        cm.albedo_color = Color(0.15, 0.82, 0.72)
+        cm.emission_enabled = true
+        cm.emission = Color(0.04, 0.42, 0.34)
+        crystal.material_override = cm
+        add_child(crystal)
+    _make_box("Jungle Ruin", Vector3(-43, 1.2, -18), Vector3(5, 2.4, 2.0), Color(0.36, 0.42, 0.28))
+
+    # Volcanic island: dark stone, lava glow and a central volcano.
+    var volcano := MeshInstance3D.new()
+    var cone := CylinderMesh.new()
+    cone.top_radius = 0.8
+    cone.bottom_radius = 7.0
+    cone.height = 7.5
+    volcano.mesh = cone
+    volcano.position = Vector3(0, 3.7, -51)
+    var vm := StandardMaterial3D.new()
+    vm.albedo_color = Color(0.19, 0.16, 0.15)
+    vm.roughness = 1.0
+    volcano.material_override = vm
+    add_child(volcano)
+    var lava := MeshInstance3D.new()
+    var lava_mesh := TorusMesh.new()
+    lava_mesh.inner_radius = 0.8
+    lava_mesh.outer_radius = 1.15
+    lava.mesh = lava_mesh
+    lava.position = Vector3(0, 6.8, -51)
+    var lm := StandardMaterial3D.new()
+    lm.albedo_color = Color(1.0, 0.18, 0.025)
+    lm.emission_enabled = true
+    lm.emission = Color(1.0, 0.08, 0.01)
+    lava.material_override = lm
+    add_child(lava)
+    for i in range(16):
+        var a := TAU * float(i) / 16.0
+        _make_rock(Vector3(cos(a) * randf_range(9, 13), 0.35, -49 + sin(a) * randf_range(9, 13)))
+
+func _make_island(center: Vector3, radius: float, grass_color: Color) -> void:
+    _make_cylinder(radius, 1.0, center + Vector3(0, -0.5, 0), Color(0.78, 0.65, 0.43), true)
+    _make_cylinder(radius - 1.0, 0.16, center + Vector3(0, 0.06, 0), grass_color, false)
+    for i in range(18):
+        var a := TAU * float(i) / 18.0
+        var beach_rock := MeshInstance3D.new()
+        var rock_mesh := SphereMesh.new()
+        rock_mesh.radius = randf_range(0.35, 0.8)
+        rock_mesh.height = rock_mesh.radius * 1.3
+        beach_rock.mesh = rock_mesh
+        beach_rock.position = center + Vector3(cos(a) * randf_range(radius - 1.2, radius - 0.2), 0.18, sin(a) * randf_range(radius - 1.2, radius - 0.2))
+        beach_rock.scale = Vector3(1.4, 0.65, 1.0)
+        var rm := StandardMaterial3D.new()
+        rm.albedo_color = Color(0.42, 0.4, 0.34)
+        beach_rock.material_override = rm
+        add_child(beach_rock)
+
+func _make_merchant(pos: Vector3) -> void:
+    merchant = Node3D.new()
+    merchant.name = "IslandMerchant"
+    merchant.position = pos
+    add_child(merchant)
+    var skin := Color(0.88, 0.62, 0.4)
+    _make_block(merchant, "MerchantBody", Vector3(0.9, 1.0, 0.48), Vector3(0, 0.55, 0), Color(0.55, 0.16, 0.12))
+    _make_block(merchant, "MerchantHead", Vector3(0.68, 0.68, 0.68), Vector3(0, 1.42, 0), skin)
+    _make_block(merchant, "MerchantHat", Vector3(0.95, 0.2, 0.95), Vector3(0, 1.82, 0), Color(0.16, 0.12, 0.08))
+    _make_block(merchant, "MerchantLegL", Vector3(0.34, 0.72, 0.38), Vector3(-0.23, -0.28, 0), Color(0.18, 0.2, 0.25))
+    _make_block(merchant, "MerchantLegR", Vector3(0.34, 0.72, 0.38), Vector3(0.23, -0.28, 0), Color(0.18, 0.2, 0.25))
+    _make_block(merchant, "MerchantArmL", Vector3(0.28, 0.78, 0.3), Vector3(-0.6, 0.55, 0), skin)
+    _make_block(merchant, "MerchantArmR", Vector3(0.28, 0.78, 0.3), Vector3(0.6, 0.55, 0), skin)
+    var sign := Label3D.new()
+    sign.text = "ТОРГОВЕЦ"
+    sign.position = Vector3(0, 2.6, 0)
+    sign.font_size = 48
+    sign.modulate = Color(1.0, 0.86, 0.25)
+    merchant.add_child(sign)
 
 func _make_cylinder(radius: float, height: float, pos: Vector3, color: Color, solid: bool) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -233,31 +361,36 @@ func _make_box(node_name: String, pos: Vector3, size: Vector3, color: Color) -> 
     add_child(body)
 
 func _make_palm(pos: Vector3) -> void:
+    var pivot := Node3D.new()
+    pivot.position = pos
+    add_child(pivot)
+    palm_nodes.append(pivot)
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
     trunk_mesh.top_radius = 0.18
     trunk_mesh.bottom_radius = 0.32
     trunk_mesh.height = 4.0
     trunk.mesh = trunk_mesh
-    trunk.position = pos + Vector3(0, 2.0, 0)
+    trunk.position = Vector3(0, 2.0, 0)
     var bark := StandardMaterial3D.new()
     bark.albedo_color = Color(0.34, 0.19, 0.1)
     trunk.material_override = bark
-    add_child(trunk)
-    for i in range(6):
+    pivot.add_child(trunk)
+    for i in range(7):
         var leaf := MeshInstance3D.new()
         var leaf_mesh := SphereMesh.new()
         leaf_mesh.radius = 0.5
         leaf_mesh.height = 1.0
         leaf.mesh = leaf_mesh
-        leaf.scale = Vector3(0.7, 0.25, 3.0)
-        leaf.position = pos + Vector3(0, 4.0, 0)
-        leaf.rotation.y = TAU * float(i) / 6.0
-        leaf.rotation.x = -0.3
+        leaf.scale = Vector3(0.7, 0.25, randf_range(2.5, 3.4))
+        leaf.position = Vector3(0, 4.0, 0)
+        leaf.rotation.y = TAU * float(i) / 7.0
+        leaf.rotation.x = -0.3 - randf_range(-0.08, 0.08)
         var leaf_material := StandardMaterial3D.new()
-        leaf_material.albedo_color = Color(0.08, randf_range(0.35, 0.52), 0.15)
+        leaf_material.albedo_color = Color(randf_range(0.04, 0.12), randf_range(0.34, 0.56), randf_range(0.1, 0.2))
+        leaf_material.roughness = 0.8
         leaf.material_override = leaf_material
-        add_child(leaf)
+        pivot.add_child(leaf)
 
 func _make_bush(pos: Vector3) -> void:
     for j in range(3):
@@ -389,6 +522,7 @@ func _build_hud() -> void:
     mastery_label.position = Vector2(18, 145)
     mastery_label.add_theme_font_size_override("font_size", 15)
     layer.add_child(mastery_label)
+    merchant_button = _make_action_button(layer, "ТОРГОВЕЦ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -417,6 +551,21 @@ func _make_action_button(layer: CanvasLayer, title: String, offset: Vector2, siz
     button.pressed.connect(callback)
     layer.add_child(button)
     return button
+
+func _trade_with_merchant() -> void:
+    if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
+        message_label.text = "Найди торговца на восточном острове!"
+        return
+    if coins < 15:
+        message_label.text = "Торговец: нужно 15 монет за лечебное зелье."
+        return
+    if health >= max_health:
+        message_label.text = "Здоровье уже полностью восстановлено!"
+        return
+    coins -= 15
+    health = mini(max_health, health + 50)
+    message_label.text = "Куплено зелье! +50 HP за 15 монет."
+    _update_hud()
 
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
@@ -698,3 +847,7 @@ func _update_hud() -> void:
         skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
     if mastery_label:
         mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill]]
+    if merchant_button:
+        var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
+        merchant_button.disabled = not near_merchant
+        merchant_button.text = "ЗЕЛЬЕ • 15 МОНЕТ" if near_merchant else "ТОРГОВЕЦ (ВОСТОК)"
