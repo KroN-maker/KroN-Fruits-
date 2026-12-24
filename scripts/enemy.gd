@@ -93,45 +93,44 @@ func _ready() -> void:
     avatar.name = "RobloxBlockAvatar"
     add_child(avatar)
 
-    # R6-like block body with a rounded cylindrical head, matching the references.
-    _part(avatar, "Torso", Vector3(0.9, 0.92, 0.48), Vector3(0, 0.0, 0), shirt_color)
-
+    # Version 2.0: unified R6 proportions with connected shoulders, hands and shoes.
+    _part(avatar, "Torso", Vector3(0.76, 0.88, 0.40), Vector3(0, 0.02, 0), shirt_color)
+    _part(avatar, "WaistBand", Vector3(0.77, 0.10, 0.415), Vector3(0, -0.40, 0), Color(0.08, 0.07, 0.06))
     var head := MeshInstance3D.new()
     head.name = "ClassicR6SquareHead"
     var head_mesh := BoxMesh.new()
-    head_mesh.size = Vector3(0.72, 0.72, 0.72)
+    head_mesh.size = Vector3(0.66, 0.66, 0.66)
     head.mesh = head_mesh
-    head.position = Vector3(0, 0.86, 0)
+    head.position = Vector3(0, 0.82, 0)
     var head_material := StandardMaterial3D.new()
     head_material.albedo_color = skin_color
     head_material.roughness = 0.72
     head.material_override = head_material
     avatar.add_child(head)
-
-    _part(avatar, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.9, -0.37), Color(0.025, 0.02, 0.018))
-    _part(avatar, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.9, -0.37), Color(0.025, 0.02, 0.018))
-    _part(avatar, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.73, -0.38), Color(0.06, 0.025, 0.02))
-
+    _part(avatar, "LeftEye", Vector3(0.06, 0.105, 0.025), Vector3(-0.115, 0.86, -0.337), Color(0.025, 0.02, 0.018))
+    _part(avatar, "RightEye", Vector3(0.06, 0.105, 0.025), Vector3(0.115, 0.86, -0.337), Color(0.025, 0.02, 0.018))
+    _part(avatar, "Smile", Vector3(0.18, 0.028, 0.02), Vector3(0, 0.70, -0.34), Color(0.06, 0.025, 0.02))
     arm_l = Node3D.new()
-    arm_l.position = Vector3(-0.61, 0.38, 0)
+    arm_l.position = Vector3(-0.53, 0.39, 0)
     avatar.add_child(arm_l)
-    _part(arm_l, "LeftArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin_color)
-
+    _part(arm_l, "LeftArm", Vector3(0.30, 0.72, 0.32), Vector3(0, -0.36, 0), skin_color)
+    _part(arm_l, "LeftHand", Vector3(0.28, 0.18, 0.30), Vector3(0, -0.79, -0.005), skin_color)
     arm_r = Node3D.new()
-    arm_r.position = Vector3(0.61, 0.38, 0)
+    arm_r.position = Vector3(0.53, 0.39, 0)
     avatar.add_child(arm_r)
-    _part(arm_r, "RightArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin_color)
+    _part(arm_r, "RightArm", Vector3(0.30, 0.72, 0.32), Vector3(0, -0.36, 0), skin_color)
+    _part(arm_r, "RightHand", Vector3(0.28, 0.18, 0.30), Vector3(0, -0.79, -0.005), skin_color)
     _make_bat(arm_r)
-
     leg_l = Node3D.new()
-    leg_l.position = Vector3(-0.24, -0.47, 0)
+    leg_l.position = Vector3(-0.19, -0.42, 0)
     avatar.add_child(leg_l)
-    _part(leg_l, "LeftLeg", Vector3(0.36, 0.74, 0.4), Vector3(0, -0.35, 0), pants_color)
-
+    _part(leg_l, "LeftLeg", Vector3(0.36, 0.70, 0.38), Vector3(0, -0.35, 0), pants_color)
+    _part(leg_l, "LeftShoe", Vector3(0.37, 0.18, 0.46), Vector3(0, -0.77, -0.045), Color(0.045, 0.035, 0.03))
     leg_r = Node3D.new()
-    leg_r.position = Vector3(0.24, -0.47, 0)
+    leg_r.position = Vector3(0.19, -0.42, 0)
     avatar.add_child(leg_r)
-    _part(leg_r, "RightLeg", Vector3(0.36, 0.74, 0.4), Vector3(0, -0.35, 0), pants_color)
+    _part(leg_r, "RightLeg", Vector3(0.36, 0.70, 0.38), Vector3(0, -0.35, 0), pants_color)
+    _part(leg_r, "RightShoe", Vector3(0.37, 0.18, 0.46), Vector3(0, -0.77, -0.045), Color(0.045, 0.035, 0.03))
 
     name_label = Label3D.new()
     name_label.name = "EnemyNameAndLevel"
