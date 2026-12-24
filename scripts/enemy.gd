@@ -6,29 +6,59 @@ var health := 60
 var speed := 2.2
 var attack_timer := 0.0
 var alive := true
+var walk_time := 0.0
+var arm_l: Node3D
+var arm_r: Node3D
+var leg_l: Node3D
+var leg_r: Node3D
 
 func setup(player: Node3D, game_node: Node) -> void:
     target = player
     game = game_node
 
-func _ready() -> void:
-    var visual := MeshInstance3D.new()
-    var mesh := CapsuleMesh.new()
-    mesh.radius = 0.55
-    mesh.height = 1.65
-    visual.mesh = mesh
+func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, color: Color) -> void:
+    var mesh_instance := MeshInstance3D.new()
+    mesh_instance.name = part_name
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    mesh_instance.mesh = mesh
+    mesh_instance.position = pos
     var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.72, 0.13, 0.12)
-    material.emission_enabled = true
-    material.emission = Color(0.12, 0.015, 0.01)
-    visual.material_override = material
-    add_child(visual)
+    material.albedo_color = color
+    material.roughness = 0.8
+    mesh_instance.material_override = material
+    parent.add_child(mesh_instance)
+
+func _ready() -> void:
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
-    shape.radius = 0.55
-    shape.height = 1.65
+    shape.radius = 0.43
+    shape.height = 1.9
     collision.shape = shape
     add_child(collision)
+    var avatar := Node3D.new()
+    avatar.name = "BlockEnemy"
+    add_child(avatar)
+    var skin := Color(0.82, 0.19, 0.16)
+    _part(avatar, "Torso", Vector3(0.88, 0.9, 0.46), Vector3(0, 0.0, 0), Color(0.68, 0.08, 0.08))
+    _part(avatar, "Head", Vector3(0.66, 0.66, 0.66), Vector3(0, 0.85, 0), skin)
+    _part(avatar, "Eyes", Vector3(0.3, 0.07, 0.025), Vector3(0, 0.88, -0.34), Color(0.12, 0.02, 0.02))
+    arm_l = Node3D.new()
+    arm_l.position = Vector3(-0.6, 0.38, 0)
+    avatar.add_child(arm_l)
+    _part(arm_l, "Arm", Vector3(0.28, 0.76, 0.32), Vector3(0, -0.34, 0), skin)
+    arm_r = Node3D.new()
+    arm_r.position = Vector3(0.6, 0.38, 0)
+    avatar.add_child(arm_r)
+    _part(arm_r, "Arm", Vector3(0.28, 0.76, 0.32), Vector3(0, -0.34, 0), skin)
+    leg_l = Node3D.new()
+    leg_l.position = Vector3(-0.23, -0.45, 0)
+    avatar.add_child(leg_l)
+    _part(leg_l, "Leg", Vector3(0.34, 0.7, 0.38), Vector3(0, -0.33, 0), Color(0.24, 0.08, 0.08))
+    leg_r = Node3D.new()
+    leg_r.position = Vector3(0.23, -0.45, 0)
+    avatar.add_child(leg_r)
+    _part(leg_r, "Leg", Vector3(0.34, 0.7, 0.38), Vector3(0, -0.33, 0), Color(0.24, 0.08, 0.08))
 
 func _physics_process(delta: float) -> void:
     if not alive or not is_instance_valid(target):
@@ -36,7 +66,8 @@ func _physics_process(delta: float) -> void:
     attack_timer = maxf(0.0, attack_timer - delta)
     var offset := target.global_position - global_position
     offset.y = 0.0
-    if offset.length() > 1.45:
+    var moving := offset.length() > 1.45
+    if moving:
         var direction := offset.normalized()
         velocity.x = direction.x * speed
         velocity.z = direction.z * speed
@@ -52,6 +83,12 @@ func _physics_process(delta: float) -> void:
     if is_on_floor():
         velocity.y = -0.5
     move_and_slide()
+    walk_time += delta * (9.0 if moving else 2.0)
+    var swing := sin(walk_time) * (0.55 if moving else 0.02)
+    arm_l.rotation.x = swing
+    arm_r.rotation.x = -swing
+    leg_l.rotation.x = -swing
+    leg_r.rotation.x = swing
 
 func take_damage(amount: int) -> void:
     if not alive:
