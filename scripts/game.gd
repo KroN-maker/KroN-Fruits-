@@ -925,9 +925,21 @@ func _build_player() -> void:
     var shirt := Color(0.08, 0.32, 0.95)
     var pants := Color(0.12, 0.16, 0.24)
     _make_block(player_visual, "Torso", Vector3(0.92, 0.95, 0.48), Vector3(0, 0.05, 0), shirt)
-    _make_block(player_visual, "Head", Vector3(0.68, 0.68, 0.68), Vector3(0, 0.88, 0), skin)
-    _make_block(player_visual, "Hair", Vector3(0.72, 0.18, 0.72), Vector3(0, 1.25, 0), Color(0.16, 0.09, 0.045))
-    _make_block(player_visual, "Face", Vector3(0.36, 0.08, 0.025), Vector3(0, 0.9, -0.35), Color(0.12, 0.08, 0.06))
+    var rounded_head := MeshInstance3D.new()
+    rounded_head.name = "RoundedCylinderHead"
+    var rounded_head_mesh := CapsuleMesh.new()
+    rounded_head_mesh.radius = 0.34
+    rounded_head_mesh.height = 0.78
+    rounded_head.mesh = rounded_head_mesh
+    rounded_head.position = Vector3(0, 0.9, 0)
+    var head_material := StandardMaterial3D.new()
+    head_material.albedo_color = skin
+    head_material.roughness = 0.72
+    rounded_head.material_override = head_material
+    player_visual.add_child(rounded_head)
+    _make_block(player_visual, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.94, -0.32), Color(0.025, 0.02, 0.018))
+    _make_block(player_visual, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.94, -0.32), Color(0.025, 0.02, 0.018))
+    _make_block(player_visual, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.77, -0.33), Color(0.06, 0.025, 0.02))
     left_arm = Node3D.new()
     left_arm.position = Vector3(-0.62, 0.42, 0)
     player_visual.add_child(left_arm)
