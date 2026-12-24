@@ -1600,11 +1600,9 @@ func _quest_action() -> void:
         var reward_xp: int = QUEST_REWARDS_XP[quest_index]
         coins += reward_coins
         xp += reward_xp
-        while xp >= level * 100:
-            xp -= level * 100
-            level += 1
-            max_health += 10
-            health = max_health
+        # Route quest XP through the shared level-up handler so quest rewards
+        # grant the same +3 stat points and health increase as combat XP.
+        _process_level_ups()
         message_label.text = "КВЕСТ ВЫПОЛНЕН! +%d монет, +%d XP" % [reward_coins, reward_xp]
         quest_index += 1
         quest_progress = 0
