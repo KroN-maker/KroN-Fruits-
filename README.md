@@ -1,4 +1,4 @@
-# KroN Fruits 1.1.0 — Blox Fruits-inspired update
+# KroN Fruits 1.2.0 — Three Seas expansion
 
 KroN Fruits is a 3D third-person mobile island RPG inspired by the progression, fruit powers, quests and boss fights of Blox Fruits. It is an original game, not an official Blox Fruits product.
 
@@ -43,3 +43,12 @@ KroN Fruits is a 3D third-person mobile island RPG inspired by the progression, 
 The workflow exports a signed APK. Upgrading an existing installation requires the same signing key and package ID (com.kron.fruits); do not change either between updates.
 
 Progress is saved automatically and can also be saved manually from the pause menu.
+
+
+## Three Seas expansion (1.2.0)
+
+- Expanded ocean and world bounds for three distinct sea regions.
+- Added a golden Second Sea island with harbor and lighthouse (level 15 enemy region).
+- Added a cold Third Sea island with citadel and glowing crystals (level 30 enemy region).
+- Added walkable diagonal bridges connecting the new islands to the existing archipelago.
+- New enemies: Desert Guard (level 15) and Ice Admiral (level 30).
