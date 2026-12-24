@@ -62,15 +62,248 @@ var merchant: Node3D
 var merchant_button: Button
 var fruit_roll_button: Button
 
+var game_started := false
+var selected_server := 0
+var menu_layer: CanvasLayer
+var menu_content: Control
+var loading_bar: ProgressBar
+var autosave_timer := 8.0
+var save_dirty := false
+
+const SERVER_NAMES := [
+    "СЕРВЕР 01 • ИЗУМРУДНЫЕ ОСТРОВА",
+    "СЕРВЕР 02 • КРИСТАЛЬНЫЕ ДЖУНГЛИ",
+    "СЕРВЕР 03 • ОГНЕННЫЙ ВУЛКАН"
+]
+
 func _ready() -> void:
     randomize()
+    _build_main_menu()
+
+func _build_main_menu() -> void:
+    menu_layer = CanvasLayer.new()
+    menu_layer.layer = 20
+    add_child(menu_layer)
+    var background := ColorRect.new()
+    background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    background.color = Color(0.012, 0.025, 0.065, 1.0)
+    menu_layer.add_child(background)
+    var glow_left := ColorRect.new()
+    glow_left.position = Vector2(-190, 90)
+    glow_left.size = Vector2(460, 460)
+    glow_left.color = Color(0.025, 0.18, 0.29, 0.35)
+    menu_layer.add_child(glow_left)
+    var glow_right := ColorRect.new()
+    glow_right.anchor_left = 1.0
+    glow_right.anchor_right = 1.0
+    glow_right.position = Vector2(-300, 240)
+    glow_right.size = Vector2(460, 460)
+    glow_right.color = Color(0.24, 0.09, 0.035, 0.22)
+    menu_layer.add_child(glow_right)
+    menu_content = Control.new()
+    menu_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    menu_layer.add_child(menu_content)
+    _show_main_screen()
+
+func _clear_menu_content() -> void:
+    if not is_instance_valid(menu_content):
+        return
+    for child in menu_content.get_children():
+        menu_content.remove_child(child)
+        child.queue_free()
+
+func _add_centered_label(value: String, width: float, height: float, y_anchor: float, y_offset: float, font_size: int, tint: Color) -> Label:
+    var label := Label.new()
+    label.text = value
+    label.anchor_left = 0.5
+    label.anchor_right = 0.5
+    label.anchor_top = y_anchor
+    label.anchor_bottom = y_anchor
+    label.offset_left = -width * 0.5
+    label.offset_right = width * 0.5
+    label.offset_top = y_offset - height * 0.5
+    label.offset_bottom = y_offset + height * 0.5
+    label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+    label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    label.add_theme_font_size_override("font_size", font_size)
+    label.add_theme_color_override("font_color", tint)
+    menu_content.add_child(label)
+    return label
+
+func _menu_button_style(fill: Color, outline: Color) -> StyleBoxFlat:
+    var style := StyleBoxFlat.new()
+    style.bg_color = fill
+    style.border_color = outline
+    style.set_border_width_all(2)
+    style.set_corner_radius_all(16)
+    style.content_margin_left = 22.0
+    style.content_margin_right = 22.0
+    style.content_margin_top = 12.0
+    style.content_margin_bottom = 12.0
+    return style
+
+func _make_menu_button(value: String, width: float, height: float, y_anchor: float, y_offset: float, callback: Callable, accent: Color) -> Button:
+    var button := Button.new()
+    button.text = value
+    button.anchor_left = 0.5
+    button.anchor_right = 0.5
+    button.anchor_top = y_anchor
+    button.anchor_bottom = y_anchor
+    button.offset_left = -width * 0.5
+    button.offset_right = width * 0.5
+    button.offset_top = y_offset - height * 0.5
+    button.offset_bottom = y_offset + height * 0.5
+    button.add_theme_font_size_override("font_size", 25)
+    button.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+    button.add_theme_color_override("font_hover_color", Color.WHITE)
+    button.add_theme_stylebox_override("normal", _menu_button_style(Color(0.035, 0.085, 0.14, 0.96), accent))
+    button.add_theme_stylebox_override("hover", _menu_button_style(Color(0.07, 0.17, 0.24, 1.0), Color(0.35, 0.85, 1.0)))
+    button.add_theme_stylebox_override("pressed", _menu_button_style(Color(0.09, 0.23, 0.28, 1.0), Color(0.6, 0.94, 1.0)))
+    button.pressed.connect(callback)
+    menu_content.add_child(button)
+    return button
+
+func _show_main_screen() -> void:
+    _clear_menu_content()
+    _add_centered_label("KroN", 720, 100, 0.27, -18, 82, Color(0.94, 0.98, 1.0))
+    _add_centered_label("F R U I T S", 720, 54, 0.39, -5, 30, Color(0.33, 0.86, 1.0))
+    _add_centered_label("ОТКРОЙ МИР • НАЙДИ СИЛУ • СТАНЬ ЛЕГЕНДОЙ", 760, 54, 0.51, 0, 19, Color(0.68, 0.78, 0.89))
+    _make_menu_button("ИГРАТЬ", 420, 82, 0.68, 0, Callable(self, "_show_server_menu"), Color(0.12, 0.72, 0.92))
+    _add_centered_label("3 МИРА  •  СОХРАНЕНИЕ ПРОГРЕССА  •  5 СИЛ ФРУКТОВ", 760, 42, 0.84, 0, 15, Color(0.42, 0.57, 0.68))
+
+func _server_save_summary(server_id: int) -> String:
+    var config := ConfigFile.new()
+    var error := config.load("user://kron_fruits_server_%d.cfg" % (server_id + 1))
+    if error != OK:
+        return "НОВАЯ ИГРА  •  ЛИЧНОЕ СОХРАНЕНИЕ"
+    var saved_level := int(config.get_value("player", "level", 1))
+    var saved_coins := int(config.get_value("player", "coins", 0))
+    return "ПРОДОЛЖИТЬ  •  УРОВЕНЬ %d  •  %d МОНЕТ" % [saved_level, saved_coins]
+
+func _show_server_menu() -> void:
+    _clear_menu_content()
+    _add_centered_label("ВЫБЕРИ СЕРВЕР", 760, 70, 0.13, 0, 40, Color(0.94, 0.98, 1.0))
+    _add_centered_label("У каждого сервера своё отдельное сохранение", 760, 44, 0.23, 0, 18, Color(0.6, 0.76, 0.86))
+    for i in range(SERVER_NAMES.size()):
+        var card_text := SERVER_NAMES[i] + "\n" + _server_save_summary(i)
+        var button := _make_menu_button(card_text, 780, 112, 0.37 + float(i) * 0.19, 0, Callable(self, "_select_server").bind(i), Color(0.12 + float(i) * 0.07, 0.62, 0.82))
+        button.add_theme_font_size_override("font_size", 20)
+    _make_menu_button("← НАЗАД", 260, 58, 0.94, 0, Callable(self, "_show_main_screen"), Color(0.35, 0.48, 0.62))
+
+func _select_server(server_id: int) -> void:
+    selected_server = clampi(server_id, 0, SERVER_NAMES.size() - 1)
+    _show_loading_screen()
+
+func _show_loading_screen() -> void:
+    _clear_menu_content()
+    _add_centered_label("ЗАГРУЗКА МИРА", 720, 76, 0.34, 0, 42, Color(0.93, 0.98, 1.0))
+    _add_centered_label(SERVER_NAMES[selected_server], 760, 48, 0.45, 0, 19, Color(0.35, 0.84, 1.0))
+    _add_centered_label("Создаём острова • Загружаем героя • Проверяем сохранение", 760, 48, 0.54, 0, 16, Color(0.66, 0.76, 0.86))
+    loading_bar = ProgressBar.new()
+    loading_bar.min_value = 0.0
+    loading_bar.max_value = 100.0
+    loading_bar.value = 0.0
+    loading_bar.show_percentage = true
+    loading_bar.anchor_left = 0.5
+    loading_bar.anchor_right = 0.5
+    loading_bar.anchor_top = 0.65
+    loading_bar.anchor_bottom = 0.65
+    loading_bar.offset_left = -260
+    loading_bar.offset_right = 260
+    loading_bar.offset_top = -14
+    loading_bar.offset_bottom = 14
+    menu_content.add_child(loading_bar)
+    var tween := create_tween()
+    tween.tween_property(loading_bar, "value", 100.0, 2.2).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+    tween.tween_callback(Callable(self, "_load_selected_server"))
+
+func _load_selected_server() -> void:
+    if is_instance_valid(menu_layer):
+        menu_layer.queue_free()
+    menu_layer = null
+    menu_content = null
     _build_world()
     _build_player()
+    var had_save := _load_game_save()
     _build_hud()
+    game_started = true
     for i in range(STARTING_ENEMIES):
         _spawn_enemy()
+    autosave_timer = 5.0
+    _update_hud()
+    if had_save:
+        message_label.text = "Сохранение загружено • %s" % SERVER_NAMES[selected_server]
+    else:
+        message_label.text = "Добро пожаловать! Исследуй острова и найди торговца."
+        _save_game()
+
+func _save_file_path() -> String:
+    return "user://kron_fruits_server_%d.cfg" % (selected_server + 1)
+
+func _load_game_save() -> bool:
+    var config := ConfigFile.new()
+    if config.load(_save_file_path()) != OK:
+        return false
+    level = maxi(1, int(config.get_value("player", "level", 1)))
+    xp = maxi(0, int(config.get_value("player", "xp", 0)))
+    coins = maxi(0, int(config.get_value("player", "coins", 0)))
+    max_health = maxi(100, int(config.get_value("player", "max_health", 100)))
+    health = clampi(int(config.get_value("player", "health", max_health)), 1, max_health)
+    current_fruit = clampi(int(config.get_value("fruits", "selected", 0)), 0, FRUITS.size() - 1)
+    current_skill = clampi(int(config.get_value("fruits", "skill", 0)), 0, 4)
+    var inventory_value: Variant = config.get_value("fruits", "inventory", fruit_inventory)
+    if inventory_value is Array and inventory_value.size() == FRUITS.size():
+        fruit_inventory.clear()
+        for amount in inventory_value:
+            fruit_inventory.append(maxi(0, int(amount)))
+    var mastery_value: Variant = config.get_value("fruits", "mastery", fruit_mastery)
+    if mastery_value is Array and mastery_value.size() == FRUITS.size():
+        fruit_mastery.clear()
+        for amount in mastery_value:
+            fruit_mastery.append(maxi(0, int(amount)))
+    var saved_position: Variant = config.get_value("world", "player_position", Vector3(0, 1.1, 4))
+    if typeof(saved_position) == TYPE_VECTOR3:
+        var safe_position: Vector3 = saved_position
+        safe_position.x = clampf(safe_position.x, -66.0, 66.0)
+        safe_position.z = clampf(safe_position.z, -66.0, 66.0)
+        safe_position.y = clampf(safe_position.y, 0.8, 30.0)
+        player.global_position = safe_position
+    player.rotation.y = float(config.get_value("world", "player_rotation", 0.0))
+    save_dirty = false
+    return true
+
+func _save_game() -> void:
+    if not game_started or not is_instance_valid(player):
+        return
+    var config := ConfigFile.new()
+    config.set_value("meta", "version", 1)
+    config.set_value("meta", "server", SERVER_NAMES[selected_server])
+    config.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
+    config.set_value("player", "level", level)
+    config.set_value("player", "xp", xp)
+    config.set_value("player", "coins", coins)
+    config.set_value("player", "health", health)
+    config.set_value("player", "max_health", max_health)
+    config.set_value("fruits", "inventory", fruit_inventory)
+    config.set_value("fruits", "mastery", fruit_mastery)
+    config.set_value("fruits", "selected", current_fruit)
+    config.set_value("fruits", "skill", current_skill)
+    config.set_value("world", "player_position", player.global_position)
+    config.set_value("world", "player_rotation", player.rotation.y)
+    var error := config.save(_save_file_path())
+    if error == OK:
+        save_dirty = false
+    else:
+        push_warning("Не удалось сохранить KroN Fruits: %s" % error_string(error))
+
+func _notification(what: int) -> void:
+    if game_started and (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE):
+        _save_game()
 
 func _input(event: InputEvent) -> void:
+    if not game_started:
+        return
     if event is InputEventScreenTouch:
         if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > 100.0:
             look_touch = event.index
@@ -94,6 +327,12 @@ func _rotate_camera(delta: Vector2) -> void:
     camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.75, 0.28)
 
 func _process(delta: float) -> void:
+    if not game_started:
+        return
+    autosave_timer -= delta
+    if autosave_timer <= 0.0:
+        _save_game()
+        autosave_timer = 8.0
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     ember_cooldown = maxf(0.0, ember_cooldown - delta)
     fruit_cooldown = maxf(0.0, fruit_cooldown - delta)
@@ -113,7 +352,7 @@ func _process(delta: float) -> void:
     _update_hud()
 
 func _physics_process(delta: float) -> void:
-    if not is_instance_valid(player):
+    if not game_started or not is_instance_valid(player):
         return
     var input_vector := Vector2.ZERO
     input_vector.x = float(Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT)) - float(Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT))
@@ -186,7 +425,8 @@ func _build_world() -> void:
     environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     environment.tonemap_exposure = 1.15
     environment.glow_enabled = true
-    environment.glow_intensity = 0.35
+    environment.glow_intensity = 0.48
+    environment.glow_bloom = 0.12
     environment.ssao_enabled = true
     environment.ssao_radius = 2.0
     environment.ssao_intensity = 1.2
@@ -285,6 +525,134 @@ func _build_world() -> void:
     for i in range(16):
         var a := TAU * float(i) / 16.0
         _make_rock(Vector3(cos(a) * randf_range(9, 13), 0.35, -49 + sin(a) * randf_range(9, 13)))
+    _add_world_details()
+
+func _add_world_details() -> void:
+    # Main island: stone torches, crates and a small harbor landmark.
+    for pos in [Vector3(-8, 0, -7), Vector3(8, 0, -7), Vector3(-8, 0, -18), Vector3(8, 0, -18)]:
+        _make_lantern(pos, Color(1.0, 0.68, 0.24))
+    _make_box("Harbor Crate A", Vector3(-11, 0.65, 8), Vector3(1.2, 1.3, 1.2), Color(0.42, 0.24, 0.11))
+    _make_box("Harbor Crate B", Vector3(-12.2, 0.5, 7.5), Vector3(1.0, 1.0, 1.0), Color(0.55, 0.32, 0.14))
+    _make_box("Harbor Dock", Vector3(-14, 0.18, 11), Vector3(7.5, 0.35, 3.4), Color(0.34, 0.2, 0.1))
+    for i in range(5):
+        _make_box("Dock Plank", Vector3(-16.8 + float(i) * 1.35, 0.38, 11), Vector3(0.12, 0.12, 3.5), Color(0.2, 0.12, 0.07))
+
+    # Merchant island: warm lights and market storage.
+    for pos in [Vector3(38, 0, -5), Vector3(48, 0, -5), Vector3(38, 0, 4), Vector3(48, 0, 4)]:
+        _make_lantern(pos, Color(1.0, 0.48, 0.16))
+    _make_box("Merchant Crate", Vector3(47, 0.55, 1), Vector3(1.1, 1.1, 1.1), Color(0.48, 0.27, 0.12))
+    _make_box("Merchant Supply Chest", Vector3(39, 0.55, 2), Vector3(1.4, 1.1, 0.9), Color(0.2, 0.25, 0.32))
+
+    # Jungle: bioluminescent mushrooms and ancient standing stones.
+    for i in range(14):
+        var angle := TAU * float(i) / 14.0
+        var mushroom_pos := Vector3(-43 + cos(angle) * randf_range(5.5, 10.0), 0, -12 + sin(angle) * randf_range(5.5, 10.0))
+        _make_glow_mushroom(mushroom_pos, Color(0.18, 0.85, 0.72))
+    for i in range(5):
+        var pillar := MeshInstance3D.new()
+        var pillar_mesh := CylinderMesh.new()
+        pillar_mesh.top_radius = 0.48
+        pillar_mesh.bottom_radius = 0.62
+        pillar_mesh.height = randf_range(2.2, 3.6)
+        pillar.mesh = pillar_mesh
+        pillar.position = Vector3(-43 + randf_range(-8, 8), pillar_mesh.height * 0.5, -12 + randf_range(-8, 8))
+        var pillar_mat := StandardMaterial3D.new()
+        pillar_mat.albedo_color = Color(0.34, 0.39, 0.32)
+        pillar_mat.roughness = 1.0
+        pillar.material_override = pillar_mat
+        add_child(pillar)
+
+    # Volcano: glowing vents around the crater.
+    for i in range(7):
+        var angle := TAU * float(i) / 7.0
+        var vent := MeshInstance3D.new()
+        var vent_mesh := SphereMesh.new()
+        vent_mesh.radius = 0.65
+        vent_mesh.height = 0.45
+        vent.mesh = vent_mesh
+        vent.position = Vector3(cos(angle) * 4.2, 5.8, -51 + sin(angle) * 4.2)
+        var vent_mat := StandardMaterial3D.new()
+        vent_mat.albedo_color = Color(1.0, 0.16, 0.025)
+        vent_mat.emission_enabled = true
+        vent_mat.emission = Color(1.0, 0.08, 0.01)
+        vent.material_override = vent_mat
+        add_child(vent)
+
+    # Soft clouds give the horizon more depth without heavy textures.
+    for i in range(12):
+        var cloud := Node3D.new()
+        cloud.position = Vector3(randf_range(-62, 62), randf_range(22, 31), randf_range(-62, 62))
+        add_child(cloud)
+        for part in range(3):
+            var puff := MeshInstance3D.new()
+            var puff_mesh := SphereMesh.new()
+            puff_mesh.radius = randf_range(1.6, 2.8)
+            puff_mesh.height = puff_mesh.radius * 1.1
+            puff.mesh = puff_mesh
+            puff.position = Vector3(float(part - 1) * 1.7, randf_range(-0.2, 0.4), randf_range(-0.5, 0.5))
+            puff.scale = Vector3(1.5, 0.65, 1.0)
+            var cloud_mat := StandardMaterial3D.new()
+            cloud_mat.albedo_color = Color(0.83, 0.9, 0.98, 0.82)
+            cloud_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+            cloud_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_PIXEL
+            puff.material_override = cloud_mat
+            cloud.add_child(puff)
+
+func _make_lantern(pos: Vector3, tint: Color) -> void:
+    var post := MeshInstance3D.new()
+    var post_mesh := CylinderMesh.new()
+    post_mesh.top_radius = 0.09
+    post_mesh.bottom_radius = 0.14
+    post_mesh.height = 2.6
+    post.mesh = post_mesh
+    post.position = pos + Vector3(0, 1.3, 0)
+    var wood := StandardMaterial3D.new()
+    wood.albedo_color = Color(0.25, 0.15, 0.09)
+    post.material_override = wood
+    add_child(post)
+    var orb := MeshInstance3D.new()
+    var orb_mesh := SphereMesh.new()
+    orb_mesh.radius = 0.28
+    orb_mesh.height = 0.56
+    orb.mesh = orb_mesh
+    orb.position = pos + Vector3(0, 2.65, 0)
+    var glow := StandardMaterial3D.new()
+    glow.albedo_color = tint
+    glow.emission_enabled = true
+    glow.emission = tint * 1.4
+    orb.material_override = glow
+    add_child(orb)
+    var light := OmniLight3D.new()
+    light.position = pos + Vector3(0, 2.7, 0)
+    light.light_color = tint
+    light.light_energy = 0.65
+    light.omni_range = 6.5
+    add_child(light)
+
+func _make_glow_mushroom(pos: Vector3, tint: Color) -> void:
+    var stem := MeshInstance3D.new()
+    var stem_mesh := CylinderMesh.new()
+    stem_mesh.top_radius = 0.08
+    stem_mesh.bottom_radius = 0.13
+    stem_mesh.height = 0.65
+    stem.mesh = stem_mesh
+    stem.position = pos + Vector3(0, 0.32, 0)
+    var stem_mat := StandardMaterial3D.new()
+    stem_mat.albedo_color = Color(0.62, 0.78, 0.65)
+    stem.material_override = stem_mat
+    add_child(stem)
+    var cap := MeshInstance3D.new()
+    var cap_mesh := SphereMesh.new()
+    cap_mesh.radius = 0.38
+    cap_mesh.height = 0.32
+    cap.mesh = cap_mesh
+    cap.position = pos + Vector3(0, 0.68, 0)
+    var cap_mat := StandardMaterial3D.new()
+    cap_mat.albedo_color = tint
+    cap_mat.emission_enabled = true
+    cap_mat.emission = tint * 0.65
+    cap.material_override = cap_mat
+    add_child(cap)
 
 func _make_island(center: Vector3, radius: float, grass_color: Color) -> void:
     _make_cylinder(radius, 1.0, center + Vector3(0, -0.5, 0), Color(0.78, 0.65, 0.43), true)
@@ -585,6 +953,7 @@ func _trade_with_merchant() -> void:
     health = mini(max_health, health + 50)
     message_label.text = "Куплено зелье! +50 HP за 15 монет."
     _update_hud()
+    _save_game()
 
 func _roll_random_fruit() -> void:
     if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
@@ -600,6 +969,7 @@ func _roll_random_fruit() -> void:
     current_skill = 0
     message_label.text = "УДАЧА! Выпал %s фрукт! В инвентаре: %d шт." % [FRUIT_NAMES[rolled_fruit], fruit_inventory[rolled_fruit]]
     _update_hud()
+    _save_game()
 
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
@@ -625,6 +995,7 @@ func _cycle_fruit() -> void:
     current_skill = 0
     message_label.text = "Выбран фрукт: %s (в инвентаре %d)" % [FRUIT_NAMES[current_fruit], fruit_inventory[current_fruit]]
     _update_hud()
+    _save_game()
 
 func _cycle_skill() -> void:
     if fruit_inventory[current_fruit] <= 0:
@@ -633,6 +1004,7 @@ func _cycle_skill() -> void:
     current_skill = (current_skill + 1) % 5
     _update_hud()
     message_label.text = "Выбран навык: %s" % FRUIT_SKILLS[current_fruit][current_skill]
+    _save_game()
 
 func _use_fruit_ability() -> void:
     if fruit_inventory[current_fruit] <= 0:
@@ -676,6 +1048,7 @@ func _use_fruit_ability() -> void:
     else:
         message_label.text = "%s!" % FRUIT_SKILLS[current_fruit][current_skill]
     _update_hud()
+    _save_game()
 
 func _show_ice_spikes() -> void:
     for i in range(8):
@@ -873,6 +1246,7 @@ func damage_player(amount: int) -> void:
         message_label.text = "Ты возродился! Продолжай бой."
     else:
         message_label.text = "Получен урон: -%d HP" % amount
+    _save_game()
 
 func on_enemy_defeated(enemy: Node3D) -> void:
     enemies.erase(enemy)
@@ -885,6 +1259,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
         health = max_health
         message_label.text = "НОВЫЙ УРОВЕНЬ: %d!" % level
     _update_hud()
+    _save_game()
 
 func _update_hud() -> void:
     if info_label:
