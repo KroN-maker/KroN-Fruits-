@@ -502,7 +502,7 @@ func _build_hud() -> void:
     var labels := VBoxContainer.new()
     panel.add_child(labels)
     var title := Label.new()
-    title.text = "KroN Fruits  •  ОСТРОВ НАЧАЛА"
+    title.text = "KroN Fruits  •  МИР ОСТРОВОВ"
     title.add_theme_font_size_override("font_size", 19)
     labels.add_child(title)
     info_label = Label.new()
