@@ -3,6 +3,7 @@ extends CharacterBody3D
 var target: Node3D
 var game: Node
 var health := 60
+var max_health := 60
 var speed := 2.2
 var enemy_damage := 8
 var enemy_level := 1
@@ -35,6 +36,7 @@ func setup(player: Node3D, game_node: Node, display_name: String = "Пляжны
     pants_color = pants_tint
     is_boss = boss_value
     health = 850 if is_boss else mini(2400, 48 + enemy_level * 2)
+    max_health = health
     speed = 2.65 if is_boss else 2.1 + float(mini(enemy_level, 30)) * 0.02
     enemy_damage = 24 if is_boss else clampi(7 + int(enemy_level / 35), 7, 55)
 
@@ -148,6 +150,12 @@ func _ready() -> void:
     if is_boss:
         avatar.scale = Vector3.ONE * 1.55
 
+func _health_label_text() -> String:
+    var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
+    var filled := int(round(ratio * 10.0))
+    var bar := "█".repeat(filled) + "░".repeat(10 - filled)
+    return "%s  •  УР. %d\\n%s\\n%d / %d HP" % [enemy_name, enemy_level, bar, maxi(0, health), max_health]
+
 func _physics_process(delta: float) -> void:
     if not alive or not is_instance_valid(target):
         return
@@ -211,6 +219,8 @@ func take_damage(amount: int) -> void:
     if not alive:
         return
     health -= amount
+    if is_instance_valid(name_label):
+        name_label.text = _health_label_text()
     hit_timer = 0.22
     if is_instance_valid(target):
         var push_direction := global_position - target.global_position
