@@ -44,13 +44,15 @@ jobs:
       - name: Prepare persistent Android signing key
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           set -euo pipefail
           test -n "$ANDROID_KEYSTORE_BASE64" || (echo "Missing GitHub secret ANDROID_KEYSTORE_BASE64" && exit 1)
+          test -n "$ANDROID_KEYSTORE_PASSWORD" || (echo "Missing GitHub secret ANDROID_KEYSTORE_PASSWORD" && exit 1)
           mkdir -p build
           printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > build/kron-fruits-debug.keystore
           sed -i 's|^keystore/debug_user=.*|keystore/debug_user="kronfruits"|' export_presets.cfg
-          sed -i 's|^keystore/debug_password=.*|keystore/debug_password="KronFruitsUpdateKey2026"|' export_presets.cfg
+          sed -i "s|^keystore/debug_password=.*|keystore/debug_password=\"$ANDROID_KEYSTORE_PASSWORD\"|" export_presets.cfg
 
       - name: Export Android debug APK
         run: |
