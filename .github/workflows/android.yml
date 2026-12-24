@@ -32,13 +32,7 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager "platforms;android-33" "build-tools;33.0.2"
           mkdir -p "$HOME/.config/godot"
-          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
-[gd_resource type="EditorSettings" format=3]
-
-[resource]
-export/android/android_sdk_path = "/usr/lib/android-sdk"
-export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"
-EOF
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' 'export/android/android_sdk_path = "/usr/lib/android-sdk"' 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' > "$HOME/.config/godot/editor_settings-4.tres"
       - name: Import project
         run: godot --headless --editor --path . --import
       - name: Export Android APK
