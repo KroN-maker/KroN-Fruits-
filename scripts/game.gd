@@ -11,6 +11,14 @@ var held_directions: Dictionary = {}
 var level := 1
 var xp := 0
 var coins := 0
+var stat_points := 0
+var stat_melee := 0
+var stat_defense := 0
+var stat_sword := 0
+var stat_fruit := 0
+var stats_layer: CanvasLayer
+var stats_summary: Label
+var stat_button: Button
 var health := 100
 var max_health := 100
 var stamina := 100.0
@@ -284,6 +292,11 @@ func _load_game_save() -> bool:
     level = maxi(1, int(config.get_value("player", "level", 1)))
     xp = maxi(0, int(config.get_value("player", "xp", 0)))
     coins = maxi(0, int(config.get_value("player", "coins", 0)))
+    stat_points = maxi(0, int(config.get_value("stats", "points", 0)))
+    stat_melee = maxi(0, int(config.get_value("stats", "melee", 0)))
+    stat_defense = maxi(0, int(config.get_value("stats", "defense", 0)))
+    stat_sword = maxi(0, int(config.get_value("stats", "sword", 0)))
+    stat_fruit = maxi(0, int(config.get_value("stats", "fruit", 0)))
     max_health = maxi(100, int(config.get_value("player", "max_health", 100)))
     health = clampi(int(config.get_value("player", "health", max_health)), 1, max_health)
     stamina = clampf(float(config.get_value("player", "stamina", max_stamina)), 0.0, max_stamina)
@@ -324,12 +337,17 @@ func _save_game() -> void:
         return
     var config := ConfigFile.new()
     config.set_value("meta", "version", 1)
-    config.set_value("meta", "game_version", "1.2.0")
+    config.set_value("meta", "game_version", "1.3.0")
     config.set_value("meta", "server", SERVER_NAMES[selected_server])
     config.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
     config.set_value("player", "level", level)
     config.set_value("player", "xp", xp)
     config.set_value("player", "coins", coins)
+    config.set_value("stats", "points", stat_points)
+    config.set_value("stats", "melee", stat_melee)
+    config.set_value("stats", "defense", stat_defense)
+    config.set_value("stats", "sword", stat_sword)
+    config.set_value("stats", "fruit", stat_fruit)
     config.set_value("player", "health", health)
     config.set_value("player", "max_health", max_health)
     config.set_value("player", "stamina", stamina)
@@ -477,6 +495,7 @@ func _physics_process(delta: float) -> void:
     if player.is_on_floor():
         player.velocity.y = -0.5
     player.move_and_slide()
+    _enforce_sea_gates()
     if player.global_position.y < -8.0:
         player.global_position = Vector3(0, 1.2, 4)
         player.velocity = Vector3.ZERO
@@ -581,6 +600,8 @@ func _build_world() -> void:
     _make_box("Market Canopy", Vector3(43, 2.35, -3.2), Vector3(8, 0.35, 4.0), Color(0.82, 0.2, 0.12))
     _make_box("Market Counter", Vector3(43, 0.85, -1.2), Vector3(6, 1.0, 0.8), Color(0.58, 0.34, 0.16))
     _make_merchant(Vector3(43, 0.0, 1.5))
+    _make_named_npc(Vector3(5, 0, -8), "КАПИТАН РОУ", Color(0.15, 0.24, 0.52), Color(0.85, 0.68, 0.48), "Квесты Первого моря")
+    _make_named_npc(Vector3(-43, 0, -12), "ЛЕСНОЙ МАСТЕР", Color(0.10, 0.38, 0.18), Color(0.62, 0.42, 0.25), "Охота в джунглях")
     for i in range(9):
         var a := TAU * float(i) / 9.0
         _make_palm(Vector3(43 + cos(a) * randf_range(8.0, 10.5), 0, sin(a) * randf_range(8.0, 10.5)))
@@ -609,14 +630,16 @@ func _build_world() -> void:
     _make_box("Second Sea Harbor", Vector3(48, 0.8, -43), Vector3(9, 1.6, 5), Color(0.48, 0.34, 0.18))
     _make_box("Second Sea Lighthouse", Vector3(52, 3.2, -48), Vector3(3.2, 6.4, 3.2), Color(0.82, 0.75, 0.55))
     _make_box("Second Sea Lighthouse Roof", Vector3(52, 6.6, -48), Vector3(4.0, 0.55, 4.0), Color(0.48, 0.13, 0.08))
-    _make_world_sign(Vector3(48, 3.0, -33), "ВТОРОЕ МОРЕ • УРОВЕНЬ 15", Color(1.0, 0.78, 0.28))
+    _make_world_sign(Vector3(48, 3.0, -33), "ВТОРОЕ МОРЕ • УРОВЕНЬ 700", Color(1.0, 0.78, 0.28))
+    _make_named_npc(Vector3(48, 0, -34), "ПУСТЫННЫЙ СТРАЖ", Color(0.72, 0.43, 0.12), Color(0.72, 0.48, 0.30), "Вход во Второе море • 700")
     for i in range(10):
         _make_rock(Vector3(48 + randf_range(-9, 9), 0.35, -43 + randf_range(-9, 9)))
 
     # Third Sea: cold cliffs, ancient ruins and glowing blue crystals.
     _make_box("Third Sea Citadel", Vector3(-58, 1.8, 42), Vector3(8, 3.6, 6), Color(0.28, 0.34, 0.46))
     _make_box("Third Sea Citadel Roof", Vector3(-58, 3.9, 42), Vector3(10, 0.55, 7), Color(0.12, 0.18, 0.29))
-    _make_world_sign(Vector3(-58, 4.4, 32), "ТРЕТЬЕ МОРЕ • УРОВЕНЬ 30", Color(0.45, 0.85, 1.0))
+    _make_world_sign(Vector3(-58, 4.4, 32), "ТРЕТЬЕ МОРЕ • УРОВЕНЬ 1500", Color(0.45, 0.85, 1.0))
+    _make_named_npc(Vector3(-58, 0, 30), "ЛЕДЯНОЙ ХРАНИТЕЛЬ", Color(0.12, 0.42, 0.72), Color(0.65, 0.78, 0.9), "Вход в Третье море • 1500")
     for i in range(14):
         var crystal := MeshInstance3D.new()
         var crystal_mesh := PrismMesh.new()
@@ -836,6 +859,141 @@ func _make_island(center: Vector3, radius: float, grass_color: Color) -> void:
         rm.albedo_color = Color(0.42, 0.4, 0.34)
         beach_rock.material_override = rm
         add_child(beach_rock)
+
+func _process_level_ups() -> void:
+    var gained := 0
+    while xp >= level * 100:
+        xp -= level * 100
+        level += 1
+        gained += 1
+        stat_points += 3
+        max_health += 10
+        health = max_health
+    if gained > 0:
+        message_label.text = "НОВЫЙ УРОВЕНЬ %d! +%d ОЧКА СТАТОВ" % [level, gained * 3]
+        _update_hud()
+
+func _open_stats_menu() -> void:
+    if is_instance_valid(stats_layer):
+        stats_layer.queue_free()
+        stats_layer = null
+        return
+    stats_layer = CanvasLayer.new()
+    stats_layer.layer = 40
+    add_child(stats_layer)
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.01, 0.02, 0.05, 0.82)
+    stats_layer.add_child(shade)
+    var panel := PanelContainer.new()
+    panel.anchor_left = 0.5
+    panel.anchor_right = 0.5
+    panel.anchor_top = 0.5
+    panel.anchor_bottom = 0.5
+    panel.offset_left = -230
+    panel.offset_right = 230
+    panel.offset_top = -245
+    panel.offset_bottom = 245
+    stats_layer.add_child(panel)
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 10)
+    panel.add_child(column)
+    var heading := Label.new()
+    heading.text = "ПРОКАЧКА ХАРАКТЕРИСТИК"
+    heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    heading.add_theme_font_size_override("font_size", 22)
+    column.add_child(heading)
+    stats_summary = Label.new()
+    stats_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    column.add_child(stats_summary)
+    _refresh_stats_menu(column)
+    var close := Button.new()
+    close.text = "ЗАКРЫТЬ"
+    close.pressed.connect(func():
+        stats_layer.queue_free()
+        stats_layer = null
+    )
+    column.add_child(close)
+
+func _refresh_stats_menu(column: VBoxContainer) -> void:
+    if is_instance_valid(stats_summary):
+        stats_summary.text = "Свободные очки: %d • За уровень: +3" % stat_points
+    for i in range(column.get_child_count() - 2, 1, -1):
+        column.get_child(i).queue_free()
+    var entries := [
+        ["melee", "БОЕВОЙ СТИЛЬ", stat_melee, "Урон кулаками +4% за очко"],
+        ["defense", "ЗАЩИТА", stat_defense, "Получаемый урон -2% за очко"],
+        ["sword", "МЕЧ / БИТА", stat_sword, "Урон оружием +4% за очко"],
+        ["fruit", "ФРУКТ", stat_fruit, "Урон фруктом +3.5% за очко"]
+    ]
+    for entry in entries:
+        var line := HBoxContainer.new()
+        var label := Label.new()
+        label.text = "%s • %d\n%s" % [entry[1], entry[2], entry[3]]
+        label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        line.add_child(label)
+        var add := Button.new()
+        add.text = "+1"
+        add.disabled = stat_points <= 0
+        var stat_key: String = entry[0]
+        add.pressed.connect(func(): _spend_stat_point(stat_key))
+        line.add_child(add)
+        column.add_child(line)
+
+func _spend_stat_point(stat_name: String) -> void:
+    if stat_points <= 0:
+        return
+    match stat_name:
+        "melee":
+            stat_melee += 1
+        "defense":
+            stat_defense += 1
+        "sword":
+            stat_sword += 1
+        "fruit":
+            stat_fruit += 1
+        _:
+            return
+    stat_points -= 1
+    if stat_name == "defense":
+        max_health += 5
+        health = mini(max_health, health + 5)
+    _save_game()
+    _update_hud()
+    if is_instance_valid(stats_layer):
+        var panel := stats_layer.get_child(1).get_child(0) as VBoxContainer
+        _refresh_stats_menu(panel)
+
+func _enforce_sea_gates() -> void:
+    if not is_instance_valid(player):
+        return
+    var point := Vector2(player.global_position.x, player.global_position.z)
+    if point.distance_to(Vector2(48.0, -43.0)) < 14.0 and level < 700:
+        player.global_position = Vector3(0, 1.1, 4)
+        player.velocity = Vector3.ZERO
+        message_label.text = "ВТОРОЕ МОРЕ ЗАКРЫТО • НУЖЕН 700 УРОВЕНЬ"
+    elif point.distance_to(Vector2(-58.0, 42.0)) < 14.0 and level < 1500:
+        player.global_position = Vector3(0, 1.1, 4)
+        player.velocity = Vector3.ZERO
+        message_label.text = "ТРЕТЬЕ МОРЕ ЗАКРЫТО • НУЖЕН 1500 УРОВЕНЬ"
+
+func _make_named_npc(pos: Vector3, npc_name: String, outfit: Color, skin: Color, role_text: String) -> void:
+    var npc := Node3D.new()
+    npc.name = npc_name.replace(" ", "_")
+    npc.position = pos
+    add_child(npc)
+    _make_block(npc, "Body", Vector3(0.9, 1.0, 0.48), Vector3(0, 0.55, 0), outfit)
+    _make_block(npc, "Head", Vector3(0.68, 0.68, 0.68), Vector3(0, 1.42, 0), skin)
+    _make_block(npc, "LeftLeg", Vector3(0.34, 0.72, 0.38), Vector3(-0.23, -0.28, 0), Color(0.12, 0.14, 0.2))
+    _make_block(npc, "RightLeg", Vector3(0.34, 0.72, 0.38), Vector3(0.23, -0.28, 0), Color(0.12, 0.14, 0.2))
+    var label := Label3D.new()
+    label.text = npc_name + "\n" + role_text
+    label.position = Vector3(0, 2.5, 0)
+    label.font_size = 34
+    label.modulate = Color(1.0, 0.9, 0.55)
+    label.outline_size = 8
+    label.no_depth_test = true
+    npc.add_child(label)
 
 func _make_merchant(pos: Vector3) -> void:
     merchant = Node3D.new()
@@ -1057,14 +1215,14 @@ func _spawn_enemy() -> void:
         skin_tint = Color(0.72, 0.49, 0.30)
         pants_tint = Color(0.15, 0.24, 0.12)
     elif second_sea_distance < 13.0:
-        enemy_title = "Пустынный страж"
-        enemy_level = 15
+        enemy_title = "Пустынный страж" if randf() < 0.5 else "Песчаный налётчик"
+        enemy_level = 700
         shirt_tint = Color(0.76, 0.48, 0.12)
         skin_tint = Color(0.72, 0.48, 0.30)
         pants_tint = Color(0.28, 0.19, 0.09)
     elif third_sea_distance < 14.0:
-        enemy_title = "Ледяной адмирал"
-        enemy_level = 30
+        enemy_title = "Ледяной адмирал" if randf() < 0.5 else "Полярный воин"
+        enemy_level = 1500
         shirt_tint = Color(0.12, 0.42, 0.72)
         skin_tint = Color(0.65, 0.78, 0.9)
         pants_tint = Color(0.08, 0.16, 0.30)
@@ -1102,11 +1260,16 @@ func _build_hud() -> void:
     var labels := VBoxContainer.new()
     panel.add_child(labels)
     var title := Label.new()
-    title.text = "KroN Fruits  •  ВЕРСИЯ 1.2"
+    title.text = "KroN Fruits  •  ВЕРСИЯ 1.3"
     title.add_theme_font_size_override("font_size", 19)
     labels.add_child(title)
     info_label = Label.new()
     labels.add_child(info_label)
+    stat_button = Button.new()
+    stat_button.text = "СТАТИСТИКА / ПРОКАЧКА"
+    stat_button.custom_minimum_size = Vector2(260, 46)
+    stat_button.pressed.connect(_open_stats_menu)
+    labels.add_child(stat_button)
     health_label = Label.new()
     labels.add_child(health_label)
     health_bar = _make_status_bar(340.0, Color(0.12, 0.88, 0.26))
@@ -1498,7 +1661,9 @@ func _basic_attack() -> void:
         return
     attack_cooldown = 0.48
     attack_anim_time = 0.34
-    _damage_nearby(40 if bat_owned else 22, 3.0 if bat_owned else 2.6, false)
+    var base_damage := 40 if bat_owned else 22
+    var stat_bonus := stat_sword if bat_owned else stat_melee
+    _damage_nearby(int(round(float(base_damage) * (1.0 + float(stat_bonus) * 0.04))), 3.0 if bat_owned else 2.6, false)
 
 func _cycle_fruit() -> void:
     var has_fruit := false
@@ -1543,7 +1708,7 @@ func _use_fruit_ability() -> void:
         return
     fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65)
     cast_anim_time = 0.62
-    var damage: int = SKILL_DAMAGE[current_fruit][current_skill]
+    var damage: int = int(round(float(SKILL_DAMAGE[current_fruit][current_skill]) * (1.0 + float(stat_fruit) * 0.035)))
     var radius: float = SKILL_RADIUS[current_fruit][current_skill]
     var hits := 0
     match current_fruit:
@@ -1761,7 +1926,8 @@ func _show_ember_burst() -> void:
 func damage_player(amount: int) -> void:
     if invulnerability > 0.0 or health <= 0:
         return
-    health = maxi(0, health - amount)
+    var reduced_amount := maxi(1, int(round(float(amount) * maxf(0.35, 1.0 - float(stat_defense) * 0.02))))
+    health = maxi(0, health - reduced_amount)
     hurt_anim_time = 0.28
     invulnerability = 0.65
     if health == 0:
@@ -1770,7 +1936,7 @@ func damage_player(amount: int) -> void:
         player.velocity = Vector3.ZERO
         message_label.text = "Ты возродился! Продолжай бой."
     else:
-        message_label.text = "Получен урон: -%d HP" % amount
+        message_label.text = "Получен урон: -%d HP" % reduced_amount
     _save_game()
 
 func on_enemy_defeated(enemy: Node3D) -> void:
@@ -1790,21 +1956,23 @@ func on_enemy_defeated(enemy: Node3D) -> void:
             message_label.text = "КВЕСТ ГОТОВ! Вернись к значку квеста за наградой."
     if randf() < BAT_DROP_CHANCE:
         _spawn_bat_drop(enemy.global_position)
-    while xp >= level * 100:
-        xp -= level * 100
-        level += 1
-        max_health += 10
-        health = max_health
-        message_label.text = "НОВЫЙ УРОВЕНЬ: %d!" % level
+    _process_level_ups()
     _update_hud()
     _save_game()
 
 func _update_hud() -> void:
     if info_label:
+        var sea_name := "ПЕРВОЕ МОРЕ"
+        if level >= 1500:
+            sea_name = "ТРЕТЬЕ МОРЕ"
+        elif level >= 700:
+            sea_name = "ВТОРОЕ МОРЕ"
         var island_hint := " • ВУЛКАН: БОСС ПОБЕЖДЁН" if magma_boss_defeated else (" • ВУЛКАН: БОСС ОТ УР.10" if level < 10 else "")
-        info_label.text = "Уровень %d   XP %d/%d   Монеты %d%s%s" % [level, xp, level * 100, coins, "   •   БИТА" if bat_owned else "", island_hint]
+        info_label.text = "%s • УР. %d • XP %d/%d • 💰 %d • ✦ %d%s%s" % [sea_name, level, xp, level * 100, coins, stat_points, " • БИТА" if bat_owned else "", island_hint]
     if health_label:
         health_label.text = "ЗДОРОВЬЕ  %d / %d" % [health, max_health]
+    if stat_button:
+        stat_button.text = "ПРОКАЧКА • %d ОЧКОВ" % stat_points
     if health_bar:
         health_bar.max_value = max_health
         health_bar.value = health
