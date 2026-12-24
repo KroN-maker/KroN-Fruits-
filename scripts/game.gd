@@ -17,6 +17,21 @@ var attack_cooldown := 0.0
 var ember_cooldown := 0.0
 var fruit_cooldown := 0.0
 var current_fruit := 0
+var current_skill := 0
+var fruit_mastery := [0, 0, 0, 0, 0]
+var mastery_label: Label
+var skill_button: Button
+const MASTERY_UNLOCKS := [0, 20, 60, 120, 200]
+const FRUIT_SKILLS := [\
+    ["Огненный шар", "Пламенный рывок", "Огненный дождь", "Вулкан", "Солнечный дракон"],\
+    ["Ледяной осколок", "Морозный купол", "Ледяные шипы", "Снежная буря", "Абсолютный ноль"],\
+    ["Искра", "Громовой рывок", "Цепная молния", "Грозовой столб", "Божественный шторм"],\
+    ["Лианы", "Корневой захват", "Шипастый сад", "Цветочный вихрь", "Древний лес"],\
+    ["Водяной шар", "Прилив", "Водяные клинки", "Цунами", "Морской дракон"]\
+]
+const SKILL_DAMAGE := [ [24, 32, 38, 52, 75], [20, 28, 36, 48, 70], [22, 30, 42, 55, 78], [20, 30, 40, 54, 72], [22, 32, 40, 56, 76] ]
+const SKILL_RADIUS := [ [4.0, 4.8, 6.0, 7.0, 9.0], [4.0, 5.0, 6.0, 7.5, 9.0], [5.0, 5.5, 7.0, 8.0, 10.0], [4.5, 5.5, 6.5, 7.5, 9.0], [4.5, 5.5, 6.5, 8.0, 9.5] ]
+const FRUIT_COLORS := [Color(1.0, 0.2, 0.03), Color(0.25, 0.82, 1.0), Color(0.45, 0.65, 1.0), Color(0.12, 0.75, 0.2), Color(0.05, 0.55, 1.0)]
 const FRUITS := ["EMBER", "FROST", "THUNDER", "VINE", "TIDE"]
 const FRUIT_NAMES := ["Огненный", "Ледяной", "Грозовой", "Лесной", "Морской"]
 var fruit_button: Button
@@ -351,7 +366,7 @@ func _build_hud() -> void:
     _make_hold_button(layer, "▶", Vector2(168, -122), Vector2(64, 64), "right", Vector2(1, 0))
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
-    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
+    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)\n    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)\n    mastery_label = Label.new()\n    mastery_label.position = Vector2(18, 145)\n    mastery_label.add_theme_font_size_override("font_size", 15)\n    layer.add_child(mastery_label)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -392,33 +407,66 @@ func _cycle_fruit() -> void:
     message_label.text = "Получен фрукт: %s!" % FRUIT_NAMES[current_fruit]
     _update_hud()
 
+func _cycle_skill() -> void:
+    current_skill = (current_skill + 1) % 5
+    _update_hud()
+    message_label.text = "Выбран навык: %s" % FRUIT_SKILLS[current_fruit][current_skill]
+
 func _use_fruit_ability() -> void:
     if fruit_cooldown > 0.0:
-        message_label.text = "Способность перезаряжается!"
+        message_label.text = "Навык перезаряжается!"
         return
-    fruit_cooldown = 6.0
+    var required_mastery: int = MASTERY_UNLOCKS[current_skill]
+    if fruit_mastery[current_fruit] < required_mastery:
+        message_label.text = "Нужно мастерство %d для этого навыка!" % required_mastery
+        return
+    fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65)
+    var damage: int = SKILL_DAMAGE[current_fruit][current_skill]
+    var radius: float = SKILL_RADIUS[current_fruit][current_skill]
+    var hits := 0
     match current_fruit:
         0:
-            _damage_nearby(55, 6.0, true)
-            _show_element_burst(Color(1.0, 0.18, 0.015), 6.5)
-            message_label.text = "EMBER: огненный взрыв!"
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[0], radius)
         1:
-            _damage_nearby(34, 7.0, true)
-            _show_element_burst(Color(0.25, 0.82, 1.0), 7.0)
-            message_label.text = "FROST: ледяная буря!"
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[1], radius)
+            if current_skill >= 2: _show_ice_spikes()
         2:
-            _damage_nearby(48, 9.0, true)
+            hits = _damage_nearby(damage, radius, true)
             _show_lightning()
-            message_label.text = "THUNDER: удар молнии!"
         3:
-            _damage_nearby(42, 7.5, true)
+            hits = _damage_nearby(damage, radius, true)
             _show_vines()
-            message_label.text = "VINE: шипастые корни!"
         4:
-            _damage_nearby(38, 8.0, true)
-            _show_element_burst(Color(0.05, 0.55, 1.0), 8.0)
-            message_label.text = "TIDE: приливная волна!"
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[4], radius)
+    if hits > 0:
+        fruit_mastery[current_fruit] += hits * (5 + current_skill * 2)
+        message_label.text = "%s! +%d мастерства" % [FRUIT_SKILLS[current_fruit][current_skill], hits * (5 + current_skill * 2)]
+    else:
+        message_label.text = "%s!" % FRUIT_SKILLS[current_fruit][current_skill]
     _update_hud()
+
+func _show_ice_spikes() -> void:
+    for i in range(8):
+        var spike := MeshInstance3D.new()
+        var mesh := CylinderMesh.new()
+        mesh.top_radius = 0.0
+        mesh.bottom_radius = 0.32
+        mesh.height = 1.8
+        spike.mesh = mesh
+        var angle := TAU * float(i) / 8.0
+        spike.position = player.global_position + Vector3(cos(angle) * 3.2, 0.9, sin(angle) * 3.2)
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color(0.45, 0.9, 1.0)
+        mat.emission_enabled = true
+        mat.emission = Color(0.2, 0.65, 1.0)
+        spike.material_override = mat
+        add_child(spike)
+        var tw := create_tween()
+        tw.tween_property(spike, "scale", Vector3(1, 0.01, 1), 0.7).set_delay(0.45)
+        tw.tween_callback(spike.queue_free)
 
 func _show_element_burst(tint: Color, final_scale: float) -> void:
     var burst := MeshInstance3D.new()
