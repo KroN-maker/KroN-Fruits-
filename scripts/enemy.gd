@@ -178,9 +178,9 @@ func _physics_process(delta: float) -> void:
             for other in game.get("enemies"):
                 if other == self or not is_instance_valid(other):
                     continue
-                var away := global_position - other.global_position
+                var away: Vector3 = global_position - other.global_position
                 away.y = 0.0
-                var distance := away.length()
+                var distance: float = away.length()
                 if distance > 0.01 and distance < 1.55:
                     separation += away.normalized() * ((1.55 - distance) / 1.55)
         direction = (direction + separation * 1.25).normalized()
