@@ -437,7 +437,7 @@ func _save_game() -> void:
         return
     var config := ConfigFile.new()
     config.set_value("meta", "version", 1)
-    config.set_value("meta", "game_version", "1.3.0")
+    config.set_value("meta", "game_version", "3.0.0")
     config.set_value("meta", "server", SERVER_NAMES[selected_server])
     config.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
     config.set_value("player", "level", level)
