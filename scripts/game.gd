@@ -1036,7 +1036,7 @@ func _make_merchant(pos: Vector3) -> void:
     _make_block(merchant, "MerchantArmL", Vector3(0.28, 0.78, 0.3), Vector3(-0.6, 0.55, 0), skin)
     _make_block(merchant, "MerchantArmR", Vector3(0.28, 0.78, 0.3), Vector3(0.6, 0.55, 0), skin)
     var sign := Label3D.new()
-    sign.text = "ТОРГОВЕЦ"
+    sign.text = "ТОРГОВЕЦ ФРУКТАМИ\nСЛУЧАЙНЫЙ ФРУКТ • 1000 МОНЕТ"
     sign.position = Vector3(0, 2.6, 0)
     sign.font_size = 48
     sign.modulate = Color(1.0, 0.86, 0.25)
@@ -1334,14 +1334,14 @@ func _build_hud() -> void:
     quest_button.anchor_top = 0.0
     quest_button.anchor_bottom = 0.0
     quest_button.position = Vector2(18, 312)
-    merchant_button = _make_action_button(layer, "ТОРГОВЕЦ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
+    merchant_button = _make_action_button(layer, "ЗЕЛЬЕ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
     merchant_button.anchor_left = 0.0
     merchant_button.anchor_right = 0.0
     merchant_button.anchor_top = 0.0
     merchant_button.anchor_bottom = 0.0
     merchant_button.position = Vector2(18, 372)
     merchant_button.visible = false
-    fruit_roll_button = _make_action_button(layer, "КРУТИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
+    fruit_roll_button = _make_action_button(layer, "ВЫБИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
     fruit_roll_button.anchor_left = 0.0
     fruit_roll_button.anchor_right = 0.0
     fruit_roll_button.anchor_top = 0.0
@@ -1654,7 +1654,7 @@ func _make_action_button(layer: CanvasLayer, title: String, offset: Vector2, siz
 
 func _trade_with_merchant() -> void:
     if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
-        message_label.text = "Найди торговца на восточном острове!"
+        message_label.text = "Найди торговца фруктами на восточном острове!"
         return
     if coins < 15:
         message_label.text = "Торговец: нужно 15 монет за лечебное зелье."
@@ -1687,7 +1687,7 @@ func _roll_random_fruit() -> void:
     fruit_inventory[rolled_fruit] += 1
     current_fruit = rolled_fruit
     current_skill = 0
-    message_label.text = "ВЫПАЛ %s • %s! В инвентаре: %d шт." % [FRUIT_RARITIES[rolled_fruit], FRUITS[rolled_fruit], fruit_inventory[rolled_fruit]]
+    message_label.text = "ТОРГОВЕЦ ФРУКТАМИ: ВЫПАЛ %s • %s! В ИНВЕНТАРЕ: %d шт." % [FRUIT_RARITIES[rolled_fruit], FRUITS[rolled_fruit], fruit_inventory[rolled_fruit]]
     _update_hud()
     _save_game()
 
