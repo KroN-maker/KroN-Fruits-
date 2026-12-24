@@ -13,13 +13,31 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.4.1
+    env:
+      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
+      ANDROID_HOME: /usr/lib/android-sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Install Android export requirements
+        run: |
+          apt-get update
+          apt-get install -y openjdk-17-jdk unzip wget
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
+          wget -q https://downloads.tuxfamily.org/godotengine/4.4.1/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
+          mkdir -p /tmp/godot-templates
+          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+          cp /tmp/godot-templates/templates/android_debug.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          cp /tmp/godot-templates/templates/android_release.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          yes | sdkmanager --licenses || true
+          sdkmanager "platforms;android-33" "build-tools;33.0.2"
+      - name: Import project
+        run: godot --headless --editor --path . --import
       - name: Export Android APK
         run: |
           mkdir -p build
-          godot --headless --verbose --path . --export-release "Android" build/KroN-Fruits.apk
+          godot --headless --path . --export-release "Android" build/KroN-Fruits.apk
+          test -s build/KroN-Fruits.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
