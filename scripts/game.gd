@@ -110,11 +110,13 @@ const SERVER_NAMES := [
     "СЕРВЕР 02 • КРИСТАЛЬНЫЕ ДЖУНГЛИ",
     "СЕРВЕР 03 • ОГНЕННЫЙ ВУЛКАН"
 ]
-const QUEST_NAMES := ["Чистка пляжа", "Охота на бандитов", "Опасность вулкана"]
-const QUEST_OBJECTIVES := ["Победи 5 врагов", "Победи 8 врагов", "Победи 12 врагов"]
-const QUEST_REQUIREMENTS := [5, 8, 12]
-const QUEST_REWARDS_COINS := [100, 250, 500]
-const QUEST_REWARDS_XP := [50, 120, 250]
+const QUEST_NAMES := ["Чистка пляжа", "Налётчики рынка", "Охота в джунглях", "Вулканический громила", "Песчаная буря", "Капитан пустыни", "Ледяной дозор", "Адмирал льда"]
+const QUEST_OBJECTIVES := ["Победи 5 врагов", "Победи 8 врагов", "Победи 10 врагов", "Победи 12 врагов", "Победи 12 стражей", "Победи 15 налётчиков", "Победи 15 воинов", "Победи 20 адмиралов"]
+const QUEST_REQUIREMENTS := [5, 8, 10, 12, 12, 15, 15, 20]
+const QUEST_MIN_LEVELS := [1, 3, 6, 10, 700, 850, 1500, 1700]
+const QUEST_TARGET_LEVELS := [1, 3, 6, 10, 700, 850, 1500, 1700]
+const QUEST_REWARDS_COINS := [100, 250, 400, 650, 2500, 4000, 8000, 12000]
+const QUEST_REWARDS_XP := [50, 120, 220, 350, 1800, 2600, 4500, 6500]
 const BASIC_ATTACK_STAMINA := 12.0
 const FRUIT_SKILL_STAMINA := 20.0
 const DASH_STAMINA := 28.0
@@ -602,6 +604,7 @@ func _build_world() -> void:
     _make_merchant(Vector3(43, 0.0, 1.5))
     _make_named_npc(Vector3(5, 0, -8), "КАПИТАН РОУ", Color(0.15, 0.24, 0.52), Color(0.85, 0.68, 0.48), "Квесты Первого моря")
     _make_named_npc(Vector3(-43, 0, -12), "ЛЕСНОЙ МАСТЕР", Color(0.10, 0.38, 0.18), Color(0.62, 0.42, 0.25), "Охота в джунглях")
+    _make_named_npc(Vector3(0, 0, -51), "СТРАЖ ВУЛКАНА", Color(0.52, 0.10, 0.035), Color(0.92, 0.42, 0.22), "Охота на громил")
     for i in range(9):
         var a := TAU * float(i) / 9.0
         _make_palm(Vector3(43 + cos(a) * randf_range(8.0, 10.5), 0, sin(a) * randf_range(8.0, 10.5)))
@@ -1426,6 +1429,9 @@ func _quest_action() -> void:
         message_label.text = "Все квесты выполнены! Ты легенда островов."
         return
     if not quest_active:
+        if level < QUEST_MIN_LEVELS[quest_index]:
+            message_label.text = "ЭТО ЗАДАНИЕ ОТКРОЕТСЯ НА %d УРОВНЕ" % QUEST_MIN_LEVELS[quest_index]
+            return
         quest_active = true
         quest_progress = 0
         message_label.text = "Квест принят: %s" % QUEST_NAMES[quest_index]
@@ -1950,7 +1956,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
         xp += 500
         coins += 1000
         message_label.text = "БОСС ПОБЕЖДЁН! +500 XP • +1000 МОНЕТ!"
-    if quest_active and quest_index < QUEST_NAMES.size():
+    if quest_active and quest_index < QUEST_NAMES.size() and defeated_level >= QUEST_TARGET_LEVELS[quest_index]:
         quest_progress = mini(QUEST_REQUIREMENTS[quest_index], quest_progress + 1)
         if quest_progress >= QUEST_REQUIREMENTS[quest_index]:
             message_label.text = "КВЕСТ ГОТОВ! Вернись к значку квеста за наградой."
@@ -1987,6 +1993,8 @@ func _update_hud() -> void:
     if quest_label:
         if quest_index >= QUEST_NAMES.size():
             quest_label.text = "КВЕСТЫ: ВСЁ ВЫПОЛНЕНО ✓"
+        elif not quest_active and level < QUEST_MIN_LEVELS[quest_index]:
+            quest_label.text = "ЗАДАНИЕ ЗАКРЫТО • %s • НУЖЕН УР. %d" % [QUEST_NAMES[quest_index], QUEST_MIN_LEVELS[quest_index]]
         elif not quest_active:
             quest_label.text = "КВЕСТ: %s • %s • НАГРАДА %d МОНЕТ / %d XP" % [QUEST_NAMES[quest_index], QUEST_OBJECTIVES[quest_index], QUEST_REWARDS_COINS[quest_index], QUEST_REWARDS_XP[quest_index]]
         else:
@@ -1994,6 +2002,9 @@ func _update_hud() -> void:
     if quest_button:
         if quest_index >= QUEST_NAMES.size():
             quest_button.text = "КВЕСТЫ ВЫПОЛНЕНЫ"
+            quest_button.disabled = true
+        elif not quest_active and level < QUEST_MIN_LEVELS[quest_index]:
+            quest_button.text = "НУЖЕН УРОВЕНЬ %d" % QUEST_MIN_LEVELS[quest_index]
             quest_button.disabled = true
         elif not quest_active:
             quest_button.text = "ВЗЯТЬ КВЕСТ"
