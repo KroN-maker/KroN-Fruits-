@@ -4,6 +4,12 @@ var target: Node3D
 var game: Node
 var health := 60
 var speed := 2.2
+var enemy_damage := 8
+var enemy_level := 1
+var enemy_name := "Пляжный головорез"
+var shirt_color := Color(0.65, 0.08, 0.07)
+var skin_color := Color(0.82, 0.19, 0.16)
+var pants_color := Color(0.24, 0.08, 0.08)
 var attack_timer := 0.0
 var alive := true
 var walk_time := 0.0
@@ -14,10 +20,19 @@ var leg_r: Node3D
 var avatar: Node3D
 var hit_timer := 0.0
 var attack_anim := 0.0
+var name_label: Label3D
 
-func setup(player: Node3D, game_node: Node) -> void:
+func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08)) -> void:
     target = player
     game = game_node
+    enemy_name = display_name
+    enemy_level = maxi(1, level_value)
+    shirt_color = shirt_tint
+    skin_color = skin_tint
+    pants_color = pants_tint
+    health = 48 + enemy_level * 12
+    speed = 2.1 + float(mini(enemy_level, 12)) * 0.075
+    enemy_damage = 7 + enemy_level
 
 func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, color: Color) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -32,6 +47,38 @@ func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, color
     mesh_instance.material_override = material
     parent.add_child(mesh_instance)
 
+func _make_bat(parent: Node3D) -> void:
+    var bat := Node3D.new()
+    bat.name = "WoodenBat"
+    bat.position = Vector3(0.02, -0.5, -0.12)
+    bat.rotation.z = PI * 0.5
+    parent.add_child(bat)
+
+    var grip := MeshInstance3D.new()
+    var grip_mesh := CylinderMesh.new()
+    grip_mesh.top_radius = 0.052
+    grip_mesh.bottom_radius = 0.052
+    grip_mesh.height = 0.68
+    grip.mesh = grip_mesh
+    grip.position = Vector3(0.0, 0.32, 0.0)
+    var grip_material := StandardMaterial3D.new()
+    grip_material.albedo_color = Color(0.32, 0.16, 0.075)
+    grip.material_override = grip_material
+    bat.add_child(grip)
+
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.135
+    barrel_mesh.bottom_radius = 0.105
+    barrel_mesh.height = 0.82
+    barrel.mesh = barrel_mesh
+    barrel.position = Vector3(0.0, 0.98, 0.0)
+    var barrel_material := StandardMaterial3D.new()
+    barrel_material.albedo_color = Color(0.78, 0.59, 0.34)
+    barrel_material.roughness = 0.58
+    barrel.material_override = barrel_material
+    bat.add_child(barrel)
+
 func _ready() -> void:
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
@@ -39,29 +86,63 @@ func _ready() -> void:
     shape.height = 1.9
     collision.shape = shape
     add_child(collision)
+
     avatar = Node3D.new()
-    avatar.name = "BlockEnemy"
+    avatar.name = "RobloxBlockAvatar"
     add_child(avatar)
-    var skin := Color(0.82, 0.19, 0.16)
-    _part(avatar, "Torso", Vector3(0.88, 0.9, 0.46), Vector3(0, 0.0, 0), Color(0.68, 0.08, 0.08))
-    _part(avatar, "Head", Vector3(0.66, 0.66, 0.66), Vector3(0, 0.85, 0), skin)
-    _part(avatar, "Eyes", Vector3(0.3, 0.07, 0.025), Vector3(0, 0.88, -0.34), Color(0.12, 0.02, 0.02))
+
+    # R6-like block body with a rounded cylindrical head, matching the references.
+    _part(avatar, "Torso", Vector3(0.9, 0.92, 0.48), Vector3(0, 0.0, 0), shirt_color)
+
+    var head := MeshInstance3D.new()
+    head.name = "RoundedCylinderHead"
+    var head_mesh := CapsuleMesh.new()
+    head_mesh.radius = 0.33
+    head_mesh.height = 0.76
+    head.mesh = head_mesh
+    head.position = Vector3(0, 0.86, 0)
+    var head_material := StandardMaterial3D.new()
+    head_material.albedo_color = skin_color
+    head_material.roughness = 0.72
+    head.material_override = head_material
+    avatar.add_child(head)
+
+    _part(avatar, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.9, -0.315), Color(0.025, 0.02, 0.018))
+    _part(avatar, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.9, -0.315), Color(0.025, 0.02, 0.018))
+    _part(avatar, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.73, -0.325), Color(0.06, 0.025, 0.02))
+
     arm_l = Node3D.new()
-    arm_l.position = Vector3(-0.6, 0.38, 0)
+    arm_l.position = Vector3(-0.61, 0.38, 0)
     avatar.add_child(arm_l)
-    _part(arm_l, "Arm", Vector3(0.28, 0.76, 0.32), Vector3(0, -0.34, 0), skin)
+    _part(arm_l, "LeftArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin_color)
+
     arm_r = Node3D.new()
-    arm_r.position = Vector3(0.6, 0.38, 0)
+    arm_r.position = Vector3(0.61, 0.38, 0)
     avatar.add_child(arm_r)
-    _part(arm_r, "Arm", Vector3(0.28, 0.76, 0.32), Vector3(0, -0.34, 0), skin)
+    _part(arm_r, "RightArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin_color)
+    _make_bat(arm_r)
+
     leg_l = Node3D.new()
-    leg_l.position = Vector3(-0.23, -0.45, 0)
+    leg_l.position = Vector3(-0.24, -0.47, 0)
     avatar.add_child(leg_l)
-    _part(leg_l, "Leg", Vector3(0.34, 0.7, 0.38), Vector3(0, -0.33, 0), Color(0.24, 0.08, 0.08))
+    _part(leg_l, "LeftLeg", Vector3(0.36, 0.74, 0.4), Vector3(0, -0.35, 0), pants_color)
+
     leg_r = Node3D.new()
-    leg_r.position = Vector3(0.23, -0.45, 0)
+    leg_r.position = Vector3(0.24, -0.47, 0)
     avatar.add_child(leg_r)
-    _part(leg_r, "Leg", Vector3(0.34, 0.7, 0.38), Vector3(0, -0.33, 0), Color(0.24, 0.08, 0.08))
+    _part(leg_r, "RightLeg", Vector3(0.36, 0.74, 0.4), Vector3(0, -0.35, 0), pants_color)
+
+    name_label = Label3D.new()
+    name_label.name = "EnemyNameAndLevel"
+    name_label.text = "%s\nУР. %d" % [enemy_name, enemy_level]
+    name_label.position = Vector3(0, 2.05, 0)
+    name_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+    name_label.font_size = 48
+    name_label.pixel_size = 0.0065
+    name_label.outline_size = 8
+    name_label.modulate = Color(1.0, 0.94, 0.78)
+    name_label.no_depth_test = true
+    avatar.add_child(name_label)
 
 func _physics_process(delta: float) -> void:
     if not alive or not is_instance_valid(target):
@@ -84,7 +165,7 @@ func _physics_process(delta: float) -> void:
             attack_timer = 1.25
             attack_anim = 0.3
             if game and game.has_method("damage_player"):
-                game.damage_player(8)
+                game.damage_player(enemy_damage)
     velocity.y -= 24.0 * delta
     if is_on_floor():
         velocity.y = -0.5
