@@ -404,6 +404,7 @@ func _basic_attack() -> void:
 
 func _cycle_fruit() -> void:
     current_fruit = (current_fruit + 1) % FRUITS.size()
+    current_skill = 0
     message_label.text = "Получен фрукт: %s!" % FRUIT_NAMES[current_fruit]
     _update_hud()
 
@@ -533,7 +534,7 @@ func _show_vines() -> void:
         tw.tween_property(vine, "scale", Vector3(1, 0.01, 1), 0.8).set_delay(0.5)
         tw.tween_callback(vine.queue_free)
 
-func _damage_nearby(amount: int, radius: float, area_attack: bool) -> void:
+func _damage_nearby(amount: int, radius: float, area_attack: bool) -> int:
     var hit_count := 0
     for enemy in enemies.duplicate():
         if not is_instance_valid(enemy):
@@ -546,6 +547,7 @@ func _damage_nearby(amount: int, radius: float, area_attack: bool) -> void:
                 break
     if hit_count == 0:
         message_label.text = "Подойди ближе к врагу!"
+    return hit_count
 
 func _show_ember_burst() -> void:
     var burst := MeshInstance3D.new()
@@ -600,3 +602,7 @@ func _update_hud() -> void:
         ember_button.text = ("WAIT  %.1f" % fruit_cooldown) if fruit_cooldown > 0.0 else "СПОСОБНОСТЬ"
     if fruit_button:
         fruit_button.text = "🍎 " + FRUITS[current_fruit]
+    if skill_button:
+        skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
+    if mastery_label:
+        mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill]]
