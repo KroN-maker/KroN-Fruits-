@@ -2434,7 +2434,7 @@ func _update_hud() -> void:
         ability_button.visible = owns_current_fruit
         var skill_name: String = FruitCatalog.FRUIT_SKILLS[current_fruit][skill_index]
         var required_mastery: int = FruitCatalog.MASTERY_UNLOCKS[skill_index]
-        var unlocked := fruit_mastery[current_fruit] >= required_mastery
+        var unlocked: bool = int(fruit_mastery[current_fruit]) >= required_mastery
         ability_button.text = ("⏳ " if fruit_cooldown > 0.0 and skill_index == current_skill else "") + skill_name if unlocked else "ЗАКРЫТО • " + skill_name
         ability_button.disabled = not unlocked or fruit_cooldown > 0.0
     if awakening_button:
