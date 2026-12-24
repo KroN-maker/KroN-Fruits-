@@ -97,10 +97,9 @@ func _ready() -> void:
     _part(avatar, "Torso", Vector3(0.9, 0.92, 0.48), Vector3(0, 0.0, 0), shirt_color)
 
     var head := MeshInstance3D.new()
-    head.name = "RoundedCylinderHead"
-    var head_mesh := CapsuleMesh.new()
-    head_mesh.radius = 0.33
-    head_mesh.height = 0.76
+    head.name = "ClassicR6SquareHead"
+    var head_mesh := BoxMesh.new()
+    head_mesh.size = Vector3(0.72, 0.72, 0.72)
     head.mesh = head_mesh
     head.position = Vector3(0, 0.86, 0)
     var head_material := StandardMaterial3D.new()
@@ -109,9 +108,9 @@ func _ready() -> void:
     head.material_override = head_material
     avatar.add_child(head)
 
-    _part(avatar, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.9, -0.315), Color(0.025, 0.02, 0.018))
-    _part(avatar, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.9, -0.315), Color(0.025, 0.02, 0.018))
-    _part(avatar, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.73, -0.325), Color(0.06, 0.025, 0.02))
+    _part(avatar, "LeftEye", Vector3(0.065, 0.12, 0.035), Vector3(-0.12, 0.9, -0.37), Color(0.025, 0.02, 0.018))
+    _part(avatar, "RightEye", Vector3(0.065, 0.12, 0.035), Vector3(0.12, 0.9, -0.37), Color(0.025, 0.02, 0.018))
+    _part(avatar, "Smile", Vector3(0.2, 0.035, 0.025), Vector3(0, 0.73, -0.38), Color(0.06, 0.025, 0.02))
 
     arm_l = Node3D.new()
     arm_l.position = Vector3(-0.61, 0.38, 0)
@@ -156,9 +155,21 @@ func _physics_process(delta: float) -> void:
     attack_anim = maxf(0.0, attack_anim - delta)
     var offset := target.global_position - global_position
     offset.y = 0.0
-    var moving := offset.length() > 1.45
+    var moving := offset.length() > 2.15
     if moving:
         var direction := offset.normalized()
+        # Gentle separation keeps enemy avatars from stacking on each other.
+        var separation := Vector3.ZERO
+        if game and game.get("enemies") is Array:
+            for other in game.get("enemies"):
+                if other == self or not is_instance_valid(other):
+                    continue
+                var away := global_position - other.global_position
+                away.y = 0.0
+                var distance := away.length()
+                if distance > 0.01 and distance < 1.55:
+                    separation += away.normalized() * ((1.55 - distance) / 1.55)
+        direction = (direction + separation * 1.25).normalized()
         velocity.x = direction.x * speed
         velocity.z = direction.z * speed
         rotation.y = atan2(-direction.x, -direction.z)
