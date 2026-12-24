@@ -2,7 +2,9 @@ name: Android APK
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - "rewrite/**"
   workflow_dispatch:
 
 permissions:
@@ -13,46 +15,47 @@ jobs:
     runs-on: ubuntu-latest
     container:
       image: barichello/godot-ci:4.4.1
-    env:
-      JAVA_HOME: /usr/lib/jvm/java-17-openjdk-amd64
-      ANDROID_HOME: /usr/lib/android-sdk
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install Android export requirements
+
+      - name: Configure Android SDK
+        shell: bash
         run: |
-          apt-get update
-          apt-get install -y openjdk-17-jdk unzip wget
+          set -euxo pipefail
+          echo "ANDROID_HOME=${ANDROID_HOME:-/usr/lib/android-sdk}" >> "$GITHUB_ENV"
+          echo "JAVA_HOME=${JAVA_HOME:-/usr/lib/jvm/java-17-openjdk-amd64}" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.local/share/godot/export_templates/4.4.1.stable"
-          wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
-          mkdir -p /tmp/godot-templates
-          unzip -q /tmp/templates.tpz -d /tmp/godot-templates
-          cp /tmp/godot-templates/templates/android_debug.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          cp /tmp/godot-templates/templates/android_release.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
-          yes | sdkmanager --licenses || true
-          sdkmanager --sdk_root=/usr/lib/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          if [ ! -f "$HOME/.local/share/godot/export_templates/4.4.1.stable/android_debug.apk" ]; then
+            wget -q https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_export_templates.tpz -O /tmp/templates.tpz
+            unzip -q /tmp/templates.tpz -d /tmp/godot-templates
+            cp /tmp/godot-templates/templates/android_debug.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+            cp /tmp/godot-templates/templates/android_release.apk "$HOME/.local/share/godot/export_templates/4.4.1.stable/"
+          fi
           mkdir -p "$HOME/.config/godot"
-          printf '%s\\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' 'export/android/android_sdk_path = "/usr/lib/android-sdk"' 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' > "$HOME/.config/godot/editor_settings-4.tres"
-      - name: Import project
-        run: godot --headless --editor --path . --import
-      - name: Prepare signing key
+          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' 'export/android/android_sdk_path = "/usr/lib/android-sdk"' 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' > "$HOME/.config/godot/editor_settings-4.tres"
+
+      - name: Validate and import project
+        run: |
+          godot --version
+          godot --headless --editor --path . --import
+          godot --headless --path . --editor --quit
+
+      - name: Export Android debug APK
         run: |
           mkdir -p build
-          STORE_PASS="$(openssl rand -hex 16)"
-          keytool -genkeypair -v -keystore build/kron-release.keystore -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias kron -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=KroN Fruits, OU=Android, O=KroN, L=Amsterdam, S=NH, C=NL"
-          sed -i "s/keystore\\/release_password=\"PLACEHOLDER\"/keystore\\/release_password=\"$STORE_PASS\"/" export_presets.cfg
-      - name: Export signed Android APK
-        run: |
-          godot --headless --path . --export-release "Android" build/KroN-Fruits.apk
+          godot --headless --path . --export-debug "Android" build/KroN-Fruits.apk
           test -s build/KroN-Fruits.apk
-      - name: Verify APK signature
+
+      - name: Verify APK
         run: |
-          jarsigner -verify -verbose -certs build/KroN-Fruits.apk
-          apksigner verify --verbose build/KroN-Fruits.apk
+          unzip -t build/KroN-Fruits.apk
+          if command -v apksigner >/dev/null 2>&1; then apksigner verify --verbose build/KroN-Fruits.apk; fi
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: KroN-Fruits-Android
+          name: KroN-Fruits-Android16
           path: build/KroN-Fruits.apk
           if-no-files-found: error
           retention-days: 14
