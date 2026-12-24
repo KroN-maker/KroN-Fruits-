@@ -110,6 +110,10 @@ var stamina_label: Label
 var quest_label: Label
 var quest_button: Button
 var dash_button: Button
+var jump_button: Button
+var jump_buffer_time := 0.0
+var coyote_time := 0.0
+var jump_anim_time := 0.0
 var bat_pivot: Node3D
 var bat_drops: Array[Node3D] = []
 var game_paused := false
@@ -577,9 +581,22 @@ func _physics_process(delta: float) -> void:
         var next_horizontal := current_horizontal.move_toward(target_velocity, acceleration * delta)
         player.velocity.x = next_horizontal.x
         player.velocity.z = next_horizontal.z
+    var grounded_before_move := player.is_on_floor()
+    if grounded_before_move:
+        coyote_time = 0.14
+    else:
+        coyote_time = maxf(0.0, coyote_time - delta)
+    jump_buffer_time = maxf(0.0, jump_buffer_time - delta)
+    if Input.is_key_just_pressed(KEY_SPACE):
+        _jump_pressed()
+    if jump_buffer_time > 0.0 and coyote_time > 0.0:
+        player.velocity.y = 9.2
+        jump_buffer_time = 0.0
+        coyote_time = 0.0
+        jump_anim_time = 0.28
+        _spawn_particle_burst(player.global_position + Vector3(0, 0.12, 0), Color(0.55, 0.82, 1.0), 8, 0.55, 0.05, 0.2)
+    jump_anim_time = maxf(0.0, jump_anim_time - delta)
     player.velocity.y -= 24.0 * delta
-    if player.is_on_floor():
-        player.velocity.y = -0.5
     player.move_and_slide()
     _enforce_sea_gates()
     if player.global_position.y < -8.0:
@@ -594,6 +611,8 @@ func _physics_process(delta: float) -> void:
         var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
         walk_time += delta * (10.0 if moving else 2.0)
         var swing := sin(walk_time) * (0.62 if moving else 0.025)
+        var airborne := not player.is_on_floor()
+        var jump_pose := 0.55 if airborne else 0.0
         var punch_power := 0.0
         if attack_anim_time > 0.0:
             var attack_progress := 1.0 - attack_anim_time / 0.42
@@ -605,12 +624,12 @@ func _physics_process(delta: float) -> void:
         var recoil_arm := -0.24 * punch_power
         var step_leg := 0.72 * punch_power
         var support_leg := -0.16 * punch_power
-        left_arm.rotation.x = swing * 0.8 + (punch_arm if attack_uses_left else recoil_arm)
-        right_arm.rotation.x = -swing * 0.8 + (recoil_arm if attack_uses_left else punch_arm) + cast_pose
+        left_arm.rotation.x = swing * 0.8 + (punch_arm if attack_uses_left else recoil_arm) - jump_pose
+        right_arm.rotation.x = -swing * 0.8 + (recoil_arm if attack_uses_left else punch_arm) + cast_pose - jump_pose
         left_arm.rotation.z = 0.08 * punch_power if attack_uses_left else 0.0
         right_arm.rotation.z = -0.08 * punch_power if not attack_uses_left else (-0.12 if cast_anim_time > 0.0 else 0.0)
-        left_leg.rotation.x = -swing + (step_leg if attack_uses_left else support_leg)
-        right_leg.rotation.x = swing + (support_leg if attack_uses_left else step_leg)
+        left_leg.rotation.x = -swing + (step_leg if attack_uses_left else support_leg) + (0.32 if airborne else 0.0)
+        right_leg.rotation.x = swing + (support_leg if attack_uses_left else step_leg) - (0.32 if airborne else 0.0)
         player_visual.position.y = 0.04 + (absf(sin(walk_time * 2.0)) * 0.045 if moving else sin(walk_time) * 0.012)
         player_visual.rotation.z = sin(walk_time * 0.5) * 0.025 if moving else 0.0
         if hurt_anim_time > 0.0:
@@ -1426,6 +1445,7 @@ func _build_hud() -> void:
     _build_virtual_joystick(layer)
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
     dash_button = _make_action_button(layer, "РЫВОК", Vector2(-310, -105), Vector2(128, 64), _perform_dash)
+    jump_button = _make_action_button(layer, "ПРЫЖОК ⤴", Vector2(-310, -180), Vector2(128, 64), _jump_pressed)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
     skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
     ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
@@ -1532,6 +1552,11 @@ func _spend_stamina(amount: float) -> bool:
     stamina_regen_delay = 0.85
     _update_hud()
     return true
+
+func _jump_pressed() -> void:
+    if not game_started or not is_instance_valid(player):
+        return
+    jump_buffer_time = 0.18
 
 func _perform_dash() -> void:
     if dash_cooldown > 0.0 or dash_time > 0.0:
