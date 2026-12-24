@@ -96,7 +96,10 @@ var left_leg: Node3D
 var right_leg: Node3D
 var walk_time := 0.0
 var attack_anim_time := 0.0
+var attack_anim_duration := 0.42
 var attack_uses_left := false
+var combo_step := 0
+var combo_reset_timer := 0.0
 var cast_anim_time := 0.0
 var hurt_anim_time := 0.0
 var palm_nodes: Array[Node3D] = []
@@ -524,6 +527,9 @@ func _process(delta: float) -> void:
         _save_game()
         autosave_timer = 8.0
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
+    combo_reset_timer = maxf(0.0, combo_reset_timer - delta)
+    if combo_reset_timer <= 0.0:
+        combo_step = 0
     ember_cooldown = maxf(0.0, ember_cooldown - delta)
     fruit_cooldown = maxf(0.0, fruit_cooldown - delta)
     invulnerability = maxf(0.0, invulnerability - delta)
@@ -615,14 +621,15 @@ func _physics_process(delta: float) -> void:
         var jump_pose := 0.55 if airborne else 0.0
         var punch_power := 0.0
         if attack_anim_time > 0.0:
-            var attack_progress := 1.0 - attack_anim_time / 0.42
+            var attack_progress := 1.0 - attack_anim_time / maxf(0.01, attack_anim_duration)
             punch_power = sin(clampf(attack_progress, 0.0, 1.0) * PI)
         var cast_pose := 0.0
         if cast_anim_time > 0.0:
             cast_pose = -sin((1.0 - cast_anim_time / 0.62) * PI) * 1.25
-        var punch_arm := 1.28 * punch_power
+        var combo_force := 1.0 + float(maxi(0, combo_step - 1)) * 0.18
+        var punch_arm := 1.28 * punch_power * combo_force
         var recoil_arm := -0.24 * punch_power
-        var step_leg := 0.72 * punch_power
+        var step_leg := (0.72 if combo_step < 3 else 0.95) * punch_power
         var support_leg := -0.16 * punch_power
         left_arm.rotation.x = swing * 0.8 + (punch_arm if attack_uses_left else recoil_arm) - jump_pose
         right_arm.rotation.x = -swing * 0.8 + (recoil_arm if attack_uses_left else punch_arm) + cast_pose - jump_pose
@@ -1828,14 +1835,27 @@ func _roll_random_fruit() -> void:
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
         return
-    if not _spend_stamina(BASIC_ATTACK_STAMINA):
+    if combo_reset_timer <= 0.0:
+        combo_step = 0
+    combo_step = (combo_step % 3) + 1
+    var stamina_cost := 18.0 if combo_step == 3 else 10.0
+    if not _spend_stamina(stamina_cost):
+        combo_step = 0
+        combo_reset_timer = 0.0
         return
-    attack_cooldown = 0.48
+    combo_reset_timer = 0.95
+    attack_cooldown = 0.62 if combo_step == 3 else 0.36
     attack_uses_left = not attack_uses_left
-    attack_anim_time = 0.42
-    var base_damage := 40 if bat_owned else 22
+    attack_anim_duration = 0.56 if combo_step == 3 else 0.38
+    attack_anim_time = attack_anim_duration
+    var base_damage := (64 if combo_step == 3 else (46 if combo_step == 2 else 40)) if bat_owned else (38 if combo_step == 3 else (26 if combo_step == 2 else 22))
     var stat_bonus := stat_sword if bat_owned else stat_melee
-    _damage_nearby(int(round(float(base_damage) * (1.0 + float(stat_bonus) * 0.04))), 3.0 if bat_owned else 2.6, false)
+    var combo_multiplier := 1.0 if combo_step == 1 else (1.12 if combo_step == 2 else 1.4)
+    var hit_radius := (3.0 if combo_step < 3 else 3.5) if bat_owned else (2.6 if combo_step < 3 else 3.1)
+    var hit_count := _damage_nearby(int(round(float(base_damage) * combo_multiplier * (1.0 + float(stat_bonus) * 0.04))), hit_radius, false)
+    if hit_count > 0:
+        message_label.text = "КОМБО %d/3%s" % [combo_step, " • ФИНИШЕР!" if combo_step == 3 else ""]
+    _update_hud()
 
 func _cycle_fruit() -> void:
     var has_fruit := false
