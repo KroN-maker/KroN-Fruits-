@@ -1465,8 +1465,8 @@ func _build_hud() -> void:
     skill_button = _make_action_button(layer, "НАВЫКИ", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
     # Five independent named ability buttons, one for each mastery skill.
     for skill_index in range(5):
-        var ability_button := _make_action_button(layer, "НАВЫК %d" % (skill_index + 1), Vector2(-160, -390 - skill_index * 54), Vector2(150, 48), _use_fruit_ability_for_skill.bind(skill_index))
-        ability_button.add_theme_font_size_override("font_size", 13)
+        var ability_button := _make_action_button(layer, "НАВЫК %d" % (skill_index + 1), Vector2(-150, -345 + skill_index * 44), Vector2(140, 40), _use_fruit_ability_for_skill.bind(skill_index))
+        ability_button.add_theme_font_size_override("font_size", 12)
         skill_action_buttons.append(ability_button)
     awakening_button = _make_action_button(layer, "ПРОБУЖДЕНИЕ", Vector2(-238, 86), Vector2(220, 54), _awaken_current_fruit)
     awakening_button.anchor_left = 1.0
