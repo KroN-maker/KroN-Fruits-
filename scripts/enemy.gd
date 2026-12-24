@@ -25,10 +25,16 @@ var attack_anim := 0.0
 var knockback_time := 0.0
 var knockback_velocity := Vector3.ZERO
 var name_label: Label3D
+var home_position := Vector3.ZERO
+var aggro_radius := 12.0
+var leash_radius := 18.0
 
-func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08), boss_value: bool = false) -> void:
+func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08), boss_value: bool = false, home_point: Vector3 = Vector3.ZERO, aggro_range: float = 12.0, leash_range: float = 18.0) -> void:
     target = player
     game = game_node
+    home_position = home_point
+    aggro_radius = aggro_range
+    leash_radius = leash_range
     enemy_name = display_name
     enemy_level = maxi(1, level_value)
     shirt_color = shirt_tint
@@ -162,16 +168,24 @@ func _physics_process(delta: float) -> void:
     attack_timer = maxf(0.0, attack_timer - delta)
     hit_timer = maxf(0.0, hit_timer - delta)
     attack_anim = maxf(0.0, attack_anim - delta)
-    var offset := target.global_position - global_position
-    offset.y = 0.0
-    var moving := offset.length() > 2.15
+    var player_offset := target.global_position - global_position
+    player_offset.y = 0.0
+    var player_distance := player_offset.length()
+    var player_inside_zone := Vector2(target.global_position.x - home_position.x, target.global_position.z - home_position.z).length() <= aggro_radius
+    var return_offset := home_position - global_position
+    return_offset.y = 0.0
+    var outside_leash := Vector2(global_position.x - home_position.x, global_position.z - home_position.z).length() > leash_radius
+    var chasing := player_inside_zone and player_distance > 2.15 and not outside_leash
+    var returning := outside_leash or (not player_inside_zone and return_offset.length() > 1.0)
+    var move_offset := return_offset if returning else player_offset
+    var moving := (chasing or returning) and move_offset.length() > 0.85
     if knockback_time > 0.0:
         knockback_time = maxf(0.0, knockback_time - delta)
         velocity.x = knockback_velocity.x
         velocity.z = knockback_velocity.z
         knockback_velocity = knockback_velocity.move_toward(Vector3.ZERO, 18.0 * delta)
     elif moving:
-        var direction := offset.normalized()
+        var direction := move_offset.normalized()
         # Gentle separation keeps enemy avatars from stacking on each other.
         var separation := Vector3.ZERO
         if game and game.get("enemies") is Array:
@@ -190,7 +204,8 @@ func _physics_process(delta: float) -> void:
     else:
         velocity.x = move_toward(velocity.x, 0.0, 10.0 * delta)
         velocity.z = move_toward(velocity.z, 0.0, 10.0 * delta)
-        if attack_timer <= 0.0:
+        # Attacks are allowed only while the player is inside this camp and close enough.
+        if player_inside_zone and player_distance <= 2.55 and attack_timer <= 0.0:
             attack_timer = 1.25
             attack_anim = 0.3
             if game and game.has_method("damage_player"):
