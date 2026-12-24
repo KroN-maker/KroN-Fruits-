@@ -428,20 +428,20 @@ func _use_fruit_ability() -> void:
     match current_fruit:
         0:
             hits = _damage_nearby(damage, radius, true)
-            _show_element_burst(FRUIT_COLORS[0], radius)
+            _show_fruit_impact(FRUIT_COLORS[0], radius, current_skill)
         1:
             hits = _damage_nearby(damage, radius, true)
-            _show_element_burst(FRUIT_COLORS[1], radius)
+            _show_fruit_impact(FRUIT_COLORS[1], radius, current_skill)
             if current_skill >= 2: _show_ice_spikes()
         2:
             hits = _damage_nearby(damage, radius, true)
-            _show_lightning()
+            _show_lightning()\n            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[2], 36 + current_skill * 8, 3.2, 0.12, 0.65)
         3:
             hits = _damage_nearby(damage, radius, true)
-            _show_vines()
+            _show_vines()\n            _spawn_particle_burst(player.global_position, FRUIT_COLORS[3], 30 + current_skill * 7, 2.8, 0.14, 0.85)
         4:
             hits = _damage_nearby(damage, radius, true)
-            _show_element_burst(FRUIT_COLORS[4], radius)
+            _show_fruit_impact(FRUIT_COLORS[4], radius, current_skill)\n            _spawn_particle_burst(player.global_position + Vector3(0, 0.5, 0), Color(0.55, 0.9, 1.0), 40 + current_skill * 8, 3.5, 0.13, 0.9)
     if hits > 0:
         fruit_mastery[current_fruit] += hits * (5 + current_skill * 2)
         message_label.text = "%s! +%d мастерства" % [FRUIT_SKILLS[current_fruit][current_skill], hits * (5 + current_skill * 2)]
@@ -533,6 +533,70 @@ func _show_vines() -> void:
         var tw := create_tween()
         tw.tween_property(vine, "scale", Vector3(1, 0.01, 1), 0.8).set_delay(0.5)
         tw.tween_callback(vine.queue_free)
+
+
+func _spawn_particle_burst(origin: Vector3, tint: Color, count: int, spread: float, size: float, lifetime: float) -> void:
+    for i in range(count):
+        var particle := MeshInstance3D.new()
+        var mesh := SphereMesh.new()
+        mesh.radius = size * randf_range(0.55, 1.25)
+        mesh.height = mesh.radius * 2.0
+        particle.mesh = mesh
+        particle.position = origin + Vector3(randf_range(-0.45, 0.45), randf_range(0.0, 0.7), randf_range(-0.45, 0.45))
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = tint
+        mat.emission_enabled = true
+        mat.emission = tint
+        particle.material_override = mat
+        add_child(particle)
+        var direction := Vector3(randf_range(-1.0, 1.0), randf_range(0.15, 1.0), randf_range(-1.0, 1.0)).normalized()
+        var tw := create_tween()
+        tw.set_parallel(true)
+        tw.tween_property(particle, "position", particle.position + direction * spread, lifetime)
+        tw.tween_property(particle, "scale", Vector3.ZERO, lifetime)
+        tw.tween_callback(particle.queue_free).set_delay(lifetime)
+
+func _show_fruit_impact(tint: Color, radius: float, style: int) -> void:
+    _show_element_burst(tint, radius)
+    _spawn_particle_burst(player.global_position + Vector3(0, 0.8, 0), tint, 26 + style * 8, 2.2 + style * 0.8, 0.16, 0.7 + style * 0.12)
+    for i in range(3 + style):
+        var ring := MeshInstance3D.new()
+        var torus := TorusMesh.new()
+        torus.inner_radius = 0.82
+        torus.outer_radius = 1.0
+        ring.mesh = torus
+        ring.position = player.global_position + Vector3(0, 0.18 + i * 0.12, 0)
+        ring.scale = Vector3(0.35, 0.35, 0.35)
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color(tint.r, tint.g, tint.b, 0.8)
+        mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+        mat.emission_enabled = true
+        mat.emission = tint
+        ring.material_override = mat
+        add_child(ring)
+        var tw := create_tween()
+        tw.set_parallel(true)
+        tw.tween_property(ring, "scale", Vector3(radius, radius, radius), 0.65 + style * 0.08)
+        tw.tween_property(mat, "albedo_color:a", 0.0, 0.65 + style * 0.08)
+        tw.tween_callback(ring.queue_free).set_delay(0.7 + style * 0.08)
+    if style >= 2:
+        for i in range(6 + style * 2):
+            var shard := MeshInstance3D.new()
+            var prism := PrismMesh.new()
+            prism.size = Vector3(0.22, 0.9 + style * 0.12, 0.22)
+            shard.mesh = prism
+            var angle := TAU * float(i) / float(6 + style * 2)
+            shard.position = player.global_position + Vector3(cos(angle) * radius * 0.65, 0.65, sin(angle) * radius * 0.65)
+            shard.rotation.z = randf_range(-0.25, 0.25)
+            var sm := StandardMaterial3D.new()
+            sm.albedo_color = tint
+            sm.emission_enabled = true
+            sm.emission = tint
+            shard.material_override = sm
+            add_child(shard)
+            var st := create_tween()
+            st.tween_property(shard, "position:y", 0.05, 0.85)
+            st.tween_callback(shard.queue_free)
 
 func _damage_nearby(amount: int, radius: float, area_attack: bool) -> int:
     var hit_count := 0
