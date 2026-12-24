@@ -310,7 +310,7 @@ func _notification(what: int) -> void:
     if game_started and (what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE):
         _save_game()
 
-func _input(event: InputEvent) -> void:
+func _unhandled_input(event: InputEvent) -> void:
     if not game_started:
         return
     if event is InputEventScreenTouch:
