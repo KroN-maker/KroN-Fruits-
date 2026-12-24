@@ -19,6 +19,7 @@ var fruit_cooldown := 0.0
 var current_fruit := 0
 var current_skill := 0
 var fruit_mastery := [0, 0, 0, 0, 0]
+var fruit_inventory := [1, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
 const MASTERY_UNLOCKS := [0, 20, 60, 120, 200]
@@ -59,6 +60,7 @@ var palm_nodes: Array[Node3D] = []
 var palm_sway_time := 0.0
 var merchant: Node3D
 var merchant_button: Button
+var fruit_roll_button: Button
 
 func _ready() -> void:
     randomize()
@@ -533,6 +535,13 @@ func _build_hud() -> void:
     merchant_button.anchor_bottom = 0.0
     merchant_button.position = Vector2(18, 205)
     merchant_button.visible = false
+    fruit_roll_button = _make_action_button(layer, "КРУТИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
+    fruit_roll_button.anchor_left = 0.0
+    fruit_roll_button.anchor_right = 0.0
+    fruit_roll_button.anchor_top = 0.0
+    fruit_roll_button.anchor_bottom = 0.0
+    fruit_roll_button.position = Vector2(18, 270)
+    fruit_roll_button.visible = false
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -577,6 +586,21 @@ func _trade_with_merchant() -> void:
     message_label.text = "Куплено зелье! +50 HP за 15 монет."
     _update_hud()
 
+func _roll_random_fruit() -> void:
+    if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
+        message_label.text = "Найди торговца на восточном острове!"
+        return
+    if coins < 1000:
+        message_label.text = "Торговец: нужно 1000 монет, у тебя %d." % coins
+        return
+    coins -= 1000
+    var rolled_fruit := randi_range(0, FRUITS.size() - 1)
+    fruit_inventory[rolled_fruit] += 1
+    current_fruit = rolled_fruit
+    current_skill = 0
+    message_label.text = "УДАЧА! Выпал %s фрукт! В инвентаре: %d шт." % [FRUIT_NAMES[rolled_fruit], fruit_inventory[rolled_fruit]]
+    _update_hud()
+
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
         return
@@ -585,9 +609,13 @@ func _basic_attack() -> void:
     _damage_nearby(22, 2.6, false)
 
 func _cycle_fruit() -> void:
-    current_fruit = (current_fruit + 1) % FRUITS.size()
+    for step in range(1, FRUITS.size() + 1):
+        var candidate := (current_fruit + step) % FRUITS.size()
+        if fruit_inventory[candidate] > 0:
+            current_fruit = candidate
+            break
     current_skill = 0
-    message_label.text = "Получен фрукт: %s!" % FRUIT_NAMES[current_fruit]
+    message_label.text = "Выбран фрукт: %s (в инвентаре %d)" % [FRUIT_NAMES[current_fruit], fruit_inventory[current_fruit]]
     _update_hud()
 
 func _cycle_skill() -> void:
@@ -856,8 +884,12 @@ func _update_hud() -> void:
     if skill_button:
         skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
     if mastery_label:
-        mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill]]
+        mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s   •   В инвентаре: %d" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
     if merchant_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
         merchant_button.visible = near_merchant
         merchant_button.text = "ЗЕЛЬЕ • 15 МОНЕТ"
+    if fruit_roll_button:
+        var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
+        fruit_roll_button.visible = near_merchant
+        fruit_roll_button.text = "КРУТИТЬ ФРУКТ • 1000"
