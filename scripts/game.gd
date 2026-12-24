@@ -1829,9 +1829,9 @@ func _basic_attack() -> void:
     attack_anim_time = attack_anim_duration
     var base_damage := (64 if combo_step == 3 else (46 if combo_step == 2 else 40)) if bat_owned else (38 if combo_step == 3 else (26 if combo_step == 2 else 22))
     var stat_bonus := stat_sword if bat_owned else stat_melee
-    var combo_multiplier := 1.0 if combo_step == 1 else (1.12 if combo_step == 2 else 1.4)
     var hit_radius := (3.0 if combo_step < 3 else 3.5) if bat_owned else (2.6 if combo_step < 3 else 3.1)
-    var hit_count := _damage_nearby(int(round(float(base_damage) * combo_multiplier * (1.0 + float(stat_bonus) * 0.04))), hit_radius, false)
+    var final_damage := CombatRules.melee_damage(base_damage, stat_bonus, combo_step)
+    var hit_count := _damage_nearby(final_damage, hit_radius, false)
     if hit_count > 0:
         message_label.text = "КОМБО %d/3%s" % [combo_step, " • ФИНИШЕР!" if combo_step == 3 else ""]
     _update_hud()
@@ -1896,8 +1896,8 @@ func _use_fruit_ability() -> void:
     cast_anim_time = 0.62
     var awakened := bool(fruit_awakened[current_fruit])
     var awakening_power := 1.5 if awakened else 1.0
-    var damage: int = int(round(float(FruitCatalog.SKILL_DAMAGE[current_fruit][current_skill]) * (1.0 + float(stat_fruit) * 0.035) * awakening_power))
-    var radius: float = FruitCatalog.SKILL_RADIUS[current_fruit][current_skill] * (1.2 if awakened else 1.0)
+    var damage: int = CombatRules.fruit_damage(FruitCatalog.SKILL_DAMAGE[current_fruit][current_skill], stat_fruit, awakened)
+    var radius: float = CombatRules.fruit_radius(FruitCatalog.SKILL_RADIUS[current_fruit][current_skill], awakened)
     var hits := 0
     match current_fruit:
         0:
