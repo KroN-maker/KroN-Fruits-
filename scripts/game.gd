@@ -186,7 +186,7 @@ func _show_server_menu() -> void:
     _add_centered_label("ВЫБЕРИ СЕРВЕР", 760, 70, 0.13, 0, 40, Color(0.94, 0.98, 1.0))
     _add_centered_label("У каждого сервера своё отдельное сохранение", 760, 44, 0.23, 0, 18, Color(0.6, 0.76, 0.86))
     for i in range(SERVER_NAMES.size()):
-        var card_text := SERVER_NAMES[i] + "\n" + _server_save_summary(i)
+        var card_text: String = str(SERVER_NAMES[i]) + "\n" + _server_save_summary(i)
         var button := _make_menu_button(card_text, 780, 112, 0.37 + float(i) * 0.19, 0, Callable(self, "_select_server").bind(i), Color(0.12 + float(i) * 0.07, 0.62, 0.82))
         button.add_theme_font_size_override("font_size", 20)
     _make_menu_button("← НАЗАД", 260, 58, 0.94, 0, Callable(self, "_show_main_screen"), Color(0.35, 0.48, 0.62))
@@ -1266,7 +1266,7 @@ func _update_hud() -> void:
         info_label.text = "Уровень %d   XP %d/%d   Монеты %d" % [level, xp, level * 100, coins]
     if health_label:
         health_label.text = "HP %d / %d" % [health, max_health]
-    var owns_current_fruit := fruit_inventory[current_fruit] > 0
+    var owns_current_fruit: bool = int(fruit_inventory[current_fruit]) > 0
     if ember_button:
         ember_button.visible = owns_current_fruit
         ember_button.text = ("WAIT  %.1f" % fruit_cooldown) if fruit_cooldown > 0.0 else "СПОСОБНОСТЬ"
