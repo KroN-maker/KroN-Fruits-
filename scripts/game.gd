@@ -19,7 +19,7 @@ var fruit_cooldown := 0.0
 var current_fruit := 0
 var current_skill := 0
 var fruit_mastery := [0, 0, 0, 0, 0]
-var fruit_inventory := [1, 0, 0, 0, 0]
+var fruit_inventory := [0, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
 const MASTERY_UNLOCKS := [0, 20, 60, 120, 200]
@@ -609,6 +609,14 @@ func _basic_attack() -> void:
     _damage_nearby(22, 2.6, false)
 
 func _cycle_fruit() -> void:
+    var has_fruit := false
+    for amount in fruit_inventory:
+        if amount > 0:
+            has_fruit = true
+            break
+    if not has_fruit:
+        message_label.text = "У тебя пока нет фрукта. Купи случайный у торговца за 1000 монет!"
+        return
     for step in range(1, FRUITS.size() + 1):
         var candidate := (current_fruit + step) % FRUITS.size()
         if fruit_inventory[candidate] > 0:
@@ -619,11 +627,17 @@ func _cycle_fruit() -> void:
     _update_hud()
 
 func _cycle_skill() -> void:
+    if fruit_inventory[current_fruit] <= 0:
+        message_label.text = "Сначала получи фрукт у торговца!"
+        return
     current_skill = (current_skill + 1) % 5
     _update_hud()
     message_label.text = "Выбран навык: %s" % FRUIT_SKILLS[current_fruit][current_skill]
 
 func _use_fruit_ability() -> void:
+    if fruit_inventory[current_fruit] <= 0:
+        message_label.text = "У тебя нет фрукта! Купи случайный у торговца за 1000 монет."
+        return
     if fruit_cooldown > 0.0:
         message_label.text = "Навык перезаряжается!"
         return
@@ -877,14 +891,20 @@ func _update_hud() -> void:
         info_label.text = "Уровень %d   XP %d/%d   Монеты %d" % [level, xp, level * 100, coins]
     if health_label:
         health_label.text = "HP %d / %d" % [health, max_health]
+    var owns_current_fruit := fruit_inventory[current_fruit] > 0
     if ember_button:
+        ember_button.visible = owns_current_fruit
         ember_button.text = ("WAIT  %.1f" % fruit_cooldown) if fruit_cooldown > 0.0 else "СПОСОБНОСТЬ"
     if fruit_button:
-        fruit_button.text = "🍎 " + FRUITS[current_fruit]
+        fruit_button.text = "🍎 " + (FRUITS[current_fruit] if owns_current_fruit else "НЕТ ФРУКТА")
     if skill_button:
+        skill_button.visible = owns_current_fruit
         skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
     if mastery_label:
-        mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s   •   В инвентаре: %d" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
+        if owns_current_fruit:
+            mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s   •   В инвентаре: %d" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
+        else:
+            mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 1000 монет"
     if merchant_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
         merchant_button.visible = near_merchant
