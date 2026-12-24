@@ -154,7 +154,7 @@ func _health_label_text() -> String:
     var ratio := clampf(float(health) / float(maxi(1, max_health)), 0.0, 1.0)
     var filled := int(round(ratio * 10.0))
     var bar := "█".repeat(filled) + "░".repeat(10 - filled)
-    return "%s  •  УР. %d\\n%s\\n%d / %d HP" % [enemy_name, enemy_level, bar, maxi(0, health), max_health]
+    return "%s  •  УР. %d\n%s\n%d / %d HP" % [enemy_name, enemy_level, bar, maxi(0, health), max_health]
 
 func _physics_process(delta: float) -> void:
     if not alive or not is_instance_valid(target):
