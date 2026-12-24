@@ -132,6 +132,10 @@ func _physics_process(delta: float) -> void:
     if player.is_on_floor():
         player.velocity.y = -0.5
     player.move_and_slide()
+    if player.global_position.y < -8.0:
+        player.global_position = Vector3(0, 1.2, 4)
+        player.velocity = Vector3.ZERO
+        message_label.text = "Ты вернулся на остров начала!"
     player.global_position.x = clampf(player.global_position.x, -68.0, 68.0)
     player.global_position.z = clampf(player.global_position.z, -68.0, 68.0)
     if move_direction.length() > 0.1:
@@ -201,7 +205,7 @@ func _build_world() -> void:
 
     # Walkable wooden bridges connect all islands.
     _make_box("Merchant Bridge", Vector3(27.5, 0.12, 0), Vector3(16, 0.38, 4.8), Color(0.43, 0.25, 0.12))
-    _make_box("Jungle Bridge", Vector3(-27.5, 0.12, -7), Vector3(16, 0.38, 4.8), Color(0.43, 0.25, 0.12))
+    _make_box("Jungle Bridge", Vector3(-38.5, 0.12, -7), Vector3(27, 0.38, 4.8), Color(0.43, 0.25, 0.12))
     _make_box("Volcano Bridge", Vector3(0, 0.12, -33), Vector3(4.8, 0.38, 16), Color(0.43, 0.25, 0.12))
     for i in range(12):
         var x := 20.5 + float(i) * 1.25
@@ -523,6 +527,12 @@ func _build_hud() -> void:
     mastery_label.add_theme_font_size_override("font_size", 15)
     layer.add_child(mastery_label)
     merchant_button = _make_action_button(layer, "ТОРГОВЕЦ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
+    merchant_button.anchor_left = 0.0
+    merchant_button.anchor_right = 0.0
+    merchant_button.anchor_top = 0.0
+    merchant_button.anchor_bottom = 0.0
+    merchant_button.position = Vector2(18, 205)
+    merchant_button.visible = false
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -849,5 +859,5 @@ func _update_hud() -> void:
         mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill]]
     if merchant_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
-        merchant_button.disabled = not near_merchant
-        merchant_button.text = "ЗЕЛЬЕ • 15 МОНЕТ" if near_merchant else "ТОРГОВЕЦ (ВОСТОК)"
+        merchant_button.visible = near_merchant
+        merchant_button.text = "ЗЕЛЬЕ • 15 МОНЕТ"
