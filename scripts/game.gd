@@ -96,6 +96,7 @@ var left_leg: Node3D
 var right_leg: Node3D
 var walk_time := 0.0
 var attack_anim_time := 0.0
+var attack_uses_left := false
 var cast_anim_time := 0.0
 var hurt_anim_time := 0.0
 var palm_nodes: Array[Node3D] = []
@@ -535,18 +536,23 @@ func _physics_process(delta: float) -> void:
         var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
         walk_time += delta * (10.0 if moving else 2.0)
         var swing := sin(walk_time) * (0.62 if moving else 0.025)
-        var attack_pose := 0.0
+        var punch_power := 0.0
         if attack_anim_time > 0.0:
-            attack_pose = -sin((1.0 - attack_anim_time / 0.34) * PI) * 1.65
+            var attack_progress := 1.0 - attack_anim_time / 0.42
+            punch_power = sin(clampf(attack_progress, 0.0, 1.0) * PI)
         var cast_pose := 0.0
         if cast_anim_time > 0.0:
             cast_pose = -sin((1.0 - cast_anim_time / 0.62) * PI) * 1.25
-        left_arm.rotation.x = swing * 0.8
-        right_arm.rotation.x = -swing * 0.8 + attack_pose + cast_pose
-        left_arm.rotation.z = 0.0
-        right_arm.rotation.z = -0.12 if cast_anim_time > 0.0 else 0.0
-        left_leg.rotation.x = -swing
-        right_leg.rotation.x = swing
+        var punch_arm := 1.28 * punch_power
+        var recoil_arm := -0.24 * punch_power
+        var step_leg := 0.72 * punch_power
+        var support_leg := -0.16 * punch_power
+        left_arm.rotation.x = swing * 0.8 + (punch_arm if attack_uses_left else recoil_arm)
+        right_arm.rotation.x = -swing * 0.8 + (recoil_arm if attack_uses_left else punch_arm) + cast_pose
+        left_arm.rotation.z = 0.08 * punch_power if attack_uses_left else 0.0
+        right_arm.rotation.z = -0.08 * punch_power if not attack_uses_left else (-0.12 if cast_anim_time > 0.0 else 0.0)
+        left_leg.rotation.x = -swing + (step_leg if attack_uses_left else support_leg)
+        right_leg.rotation.x = swing + (support_leg if attack_uses_left else step_leg)
         player_visual.position.y = 0.04 + (absf(sin(walk_time * 2.0)) * 0.045 if moving else sin(walk_time) * 0.012)
         player_visual.rotation.z = sin(walk_time * 0.5) * 0.025 if moving else 0.0
         if hurt_anim_time > 0.0:
@@ -1737,7 +1743,8 @@ func _basic_attack() -> void:
     if not _spend_stamina(BASIC_ATTACK_STAMINA):
         return
     attack_cooldown = 0.48
-    attack_anim_time = 0.34
+    attack_uses_left = not attack_uses_left
+    attack_anim_time = 0.42
     var base_damage := 40 if bat_owned else 22
     var stat_bonus := stat_sword if bat_owned else stat_melee
     _damage_nearby(int(round(float(base_damage) * (1.0 + float(stat_bonus) * 0.04))), 3.0 if bat_owned else 2.6, false)
