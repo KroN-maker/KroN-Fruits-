@@ -1,4 +1,4 @@
-# KroN Fruits 1.3.0 — Stats and sea progression
+# KroN Fruits 3.0.0 — Mobile fruit action RPG
 
 KroN Fruits is a 3D third-person mobile island RPG inspired by the progression, fruit powers, quests and boss fights of Blox Fruits. It is an original game, not an official Blox Fruits product.
 
