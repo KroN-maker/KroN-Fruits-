@@ -334,15 +334,17 @@ func _load_game_save() -> bool:
     current_fruit = clampi(int(config.get_value("fruits", "selected", 0)), 0, FRUITS.size() - 1)
     current_skill = clampi(int(config.get_value("fruits", "skill", 0)), 0, 4)
     var inventory_value: Variant = config.get_value("fruits", "inventory", fruit_inventory)
-    if inventory_value is Array and inventory_value.size() == FRUITS.size():
+    if inventory_value is Array:
         fruit_inventory.clear()
-        for amount in inventory_value:
-            fruit_inventory.append(maxi(0, int(amount)))
+        for i in range(FRUITS.size()):
+            var saved_amount := int(inventory_value[i]) if i < inventory_value.size() else 0
+            fruit_inventory.append(maxi(0, saved_amount))
     var mastery_value: Variant = config.get_value("fruits", "mastery", fruit_mastery)
-    if mastery_value is Array and mastery_value.size() == FRUITS.size():
+    if mastery_value is Array:
         fruit_mastery.clear()
-        for amount in mastery_value:
-            fruit_mastery.append(maxi(0, int(amount)))
+        for i in range(FRUITS.size()):
+            var saved_mastery := int(mastery_value[i]) if i < mastery_value.size() else 0
+            fruit_mastery.append(maxi(0, saved_mastery))
     var saved_position: Variant = config.get_value("world", "player_position", Vector3(0, 1.1, 4))
     if typeof(saved_position) == TYPE_VECTOR3:
         var safe_position: Vector3 = saved_position
