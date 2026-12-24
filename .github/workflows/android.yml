@@ -32,14 +32,23 @@ jobs:
           yes | sdkmanager --licenses || true
           sdkmanager --sdk_root=/usr/lib/android-sdk "platform-tools" "platforms;android-34" "build-tools;34.0.0"
           mkdir -p "$HOME/.config/godot"
-          printf '%s\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' 'export/android/android_sdk_path = "/usr/lib/android-sdk"' 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' > "$HOME/.config/godot/editor_settings-4.tres"
+          printf '%s\\n' '[gd_resource type="EditorSettings" format=3]' '' '[resource]' 'export/android/android_sdk_path = "/usr/lib/android-sdk"' 'export/android/java_sdk_path = "/usr/lib/jvm/java-17-openjdk-amd64"' > "$HOME/.config/godot/editor_settings-4.tres"
       - name: Import project
         run: godot --headless --editor --path . --import
-      - name: Export Android APK
+      - name: Prepare signing key
         run: |
           mkdir -p build
+          STORE_PASS="$(openssl rand -hex 16)"
+          keytool -genkeypair -v -keystore build/kron-release.keystore -storepass "$STORE_PASS" -keypass "$STORE_PASS" -alias kron -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=KroN Fruits, OU=Android, O=KroN, L=Amsterdam, S=NH, C=NL"
+          sed -i "s/keystore\\/release_password=\"PLACEHOLDER\"/keystore\\/release_password=\"$STORE_PASS\"/" export_presets.cfg
+      - name: Export signed Android APK
+        run: |
           godot --headless --path . --export-release "Android" build/KroN-Fruits.apk
           test -s build/KroN-Fruits.apk
+      - name: Verify APK signature
+        run: |
+          jarsigner -verify -verbose -certs build/KroN-Fruits.apk
+          apksigner verify --verbose build/KroN-Fruits.apk
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
