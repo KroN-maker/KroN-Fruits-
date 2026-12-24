@@ -43,6 +43,7 @@ var fruit_awakened := [false, false, false, false, false, false, false, false, f
 var awakening_button: Button
 var fruit_inventory := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var mastery_label: Label
+var mastery_bar: ProgressBar
 var skill_button: Button
 var fruit_button: Button
 var skill_action_buttons: Array[Button] = []
@@ -1489,10 +1490,19 @@ func _build_hud() -> void:
     ember_button.visible = false
     mastery_label = Label.new()
     mastery_label.position = Vector2(18, 224)
+    mastery_label.size = Vector2(390, 22)
     mastery_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(mastery_label)
+    mastery_bar = ProgressBar.new()
+    mastery_bar.position = Vector2(18, 248)
+    mastery_bar.size = Vector2(360, 18)
+    mastery_bar.min_value = 0.0
+    mastery_bar.max_value = 200.0
+    mastery_bar.value = 0.0
+    mastery_bar.show_percentage = false
+    layer.add_child(mastery_bar)
     quest_label = Label.new()
-    quest_label.position = Vector2(18, 250)
+    quest_label.position = Vector2(18, 274)
     quest_label.size = Vector2(390, 54)
     quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     quest_label.add_theme_font_size_override("font_size", 14)
@@ -2443,9 +2453,23 @@ func _update_hud() -> void:
         awakening_button.text = "✓ ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ПРОБУДИТЬ ФРУКТ"
     if mastery_label:
         if owns_current_fruit:
-            mastery_label.text = "%s • %s • МАСТЕРСТВО %d • %s • %s • В ИНВЕНТАРЕ: %d" % [FruitCatalog.FRUITS[current_fruit], FruitCatalog.FRUIT_RARITIES[current_fruit], fruit_mastery[current_fruit], FruitCatalog.FRUIT_SKILLS[current_fruit][current_skill], "ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ОБЫЧНЫЙ", fruit_inventory[current_fruit]]
+            var current_mastery: int = int(fruit_mastery[current_fruit])
+            var next_unlock := 200
+            for unlock_value in FruitCatalog.MASTERY_UNLOCKS:
+                if int(unlock_value) > current_mastery:
+                    next_unlock = int(unlock_value)
+                    break
+            var mastery_goal := mini(200, next_unlock)
+            mastery_label.text = "%s • МАСТЕРСТВО: %d / %d • %s" % [FruitCatalog.FRUITS[current_fruit], current_mastery, mastery_goal, "ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ОБЫЧНЫЙ"]
+            if mastery_bar:
+                mastery_bar.visible = true
+                mastery_bar.max_value = 200.0
+                mastery_bar.value = mini(current_mastery, 200)
+                mastery_bar.tooltip_text = "Мастерство фрукта: %d / 200. Следующие навыки открываются на 20, 60, 120 и 200." % current_mastery
         else:
             mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 100 монет"
+            if mastery_bar:
+                mastery_bar.visible = false
     if merchant_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
         merchant_button.visible = near_merchant
