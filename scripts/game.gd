@@ -903,28 +903,25 @@ func _process_level_ups() -> void:
 
 func _open_stats_menu() -> void:
     if is_instance_valid(stats_layer):
-        stats_layer.queue_free()
-        stats_layer = null
+        _close_stats_menu()
         return
     stats_layer = CanvasLayer.new()
     stats_layer.layer = 40
+    stats_layer.process_mode = Node.PROCESS_MODE_ALWAYS
     add_child(stats_layer)
     var shade := ColorRect.new()
     shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-    shade.color = Color(0.01, 0.02, 0.05, 0.82)
+    shade.color = Color(0.01, 0.02, 0.05, 0.84)
+    shade.mouse_filter = Control.MOUSE_FILTER_STOP
     stats_layer.add_child(shade)
     var panel := PanelContainer.new()
-    panel.anchor_left = 0.5
-    panel.anchor_right = 0.5
-    panel.anchor_top = 0.5
-    panel.anchor_bottom = 0.5
-    panel.offset_left = -230
-    panel.offset_right = 230
-    panel.offset_top = -245
-    panel.offset_bottom = 245
+    panel.anchor_left = 0.06
+    panel.anchor_right = 0.94
+    panel.anchor_top = 0.04
+    panel.anchor_bottom = 0.96
     stats_layer.add_child(panel)
     var column := VBoxContainer.new()
-    column.add_theme_constant_override("separation", 10)
+    column.add_theme_constant_override("separation", 7)
     panel.add_child(column)
     var heading := Label.new()
     heading.text = "ПРОКАЧКА ХАРАКТЕРИСТИК"
@@ -934,20 +931,36 @@ func _open_stats_menu() -> void:
     stats_summary = Label.new()
     stats_summary.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
     column.add_child(stats_summary)
-    _refresh_stats_menu(column)
+    var scroll := ScrollContainer.new()
+    scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+    scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    column.add_child(scroll)
+    stats_rows = VBoxContainer.new()
+    stats_rows.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+    stats_rows.add_theme_constant_override("separation", 8)
+    scroll.add_child(stats_rows)
     var close := Button.new()
     close.text = "ЗАКРЫТЬ"
-    close.pressed.connect(func():
-        stats_layer.queue_free()
-        stats_layer = null
-    )
+    close.custom_minimum_size = Vector2(0, 44)
+    close.pressed.connect(_close_stats_menu)
     column.add_child(close)
+    _refresh_stats_menu()
 
-func _refresh_stats_menu(column: VBoxContainer) -> void:
+func _close_stats_menu() -> void:
+    if is_instance_valid(stats_layer):
+        stats_layer.queue_free()
+    stats_layer = null
+    stats_rows = null
+    stats_summary = null
+
+func _refresh_stats_menu() -> void:
     if is_instance_valid(stats_summary):
         stats_summary.text = "Свободные очки: %d • За уровень: +3" % stat_points
-    for i in range(column.get_child_count() - 2, 1, -1):
-        column.get_child(i).queue_free()
+    if not is_instance_valid(stats_rows):
+        return
+    for child in stats_rows.get_children():
+        stats_rows.remove_child(child)
+        child.free()
     var entries := [
         ["melee", "БОЕВОЙ СТИЛЬ", stat_melee, "Урон кулаками +4% за очко"],
         ["defense", "ЗАЩИТА", stat_defense, "Получаемый урон -2% за очко"],
@@ -956,17 +969,20 @@ func _refresh_stats_menu(column: VBoxContainer) -> void:
     ]
     for entry in entries:
         var line := HBoxContainer.new()
+        line.custom_minimum_size = Vector2(0, 54)
         var label := Label.new()
-        label.text = "%s • %d\n%s" % [entry[1], entry[2], entry[3]]
+        label.text = "%s • %d\\n%s" % [entry[1], entry[2], entry[3]]
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+        label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         line.add_child(label)
         var add := Button.new()
         add.text = "+1"
+        add.custom_minimum_size = Vector2(58, 44)
         add.disabled = stat_points <= 0
         var stat_key: String = entry[0]
         add.pressed.connect(func(): _spend_stat_point(stat_key))
         line.add_child(add)
-        column.add_child(line)
+        stats_rows.add_child(line)
 
 func _spend_stat_point(stat_name: String) -> void:
     if stat_points <= 0:
