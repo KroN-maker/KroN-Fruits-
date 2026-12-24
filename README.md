@@ -1,4 +1,4 @@
-# KroN Fruits 1.2.0 — Three Seas expansion
+# KroN Fruits 1.3.0 — Stats and sea progression
 
 KroN Fruits is a 3D third-person mobile island RPG inspired by the progression, fruit powers, quests and boss fights of Blox Fruits. It is an original game, not an official Blox Fruits product.
 
@@ -52,3 +52,12 @@ Progress is saved automatically and can also be saved manually from the pause me
 - Added a cold Third Sea island with citadel and glowing crystals (level 30 enemy region).
 - Added walkable diagonal bridges connecting the new islands to the existing archipelago.
 - New enemies: Desert Guard (level 15) and Ice Admiral (level 30).
+
+
+## Character stats and sea progression (1.3.0)
+
+- Every level grants 3 spendable stat points.
+- Upgrade Melee, Defense, Sword/Bat, and Fruit damage independently; Defense also reduces incoming damage and adds health.
+- Second Sea is locked until level 700; Third Sea is locked until level 1500. Attempts to enter early return the player to the starting island.
+- Added named NPCs for the First, Second, and Third Seas and expanded enemy variants.
+- High-level enemies have bounded health and damage scaling so level 700/1500 areas remain playable.
