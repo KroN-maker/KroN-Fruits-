@@ -13,6 +13,16 @@ var xp := 0
 var coins := 0
 var health := 100
 var max_health := 100
+var stamina := 100.0
+var max_stamina := 100.0
+var stamina_regen_delay := 0.0
+var dash_cooldown := 0.0
+var dash_time := 0.0
+var dash_direction := Vector3.ZERO
+var bat_owned := false
+var quest_index := 0
+var quest_progress := 0
+var quest_active := false
 var attack_cooldown := 0.0
 var ember_cooldown := 0.0
 var fruit_cooldown := 0.0
@@ -61,6 +71,14 @@ var palm_sway_time := 0.0
 var merchant: Node3D
 var merchant_button: Button
 var fruit_roll_button: Button
+var health_bar: ProgressBar
+var stamina_bar: ProgressBar
+var stamina_label: Label
+var quest_label: Label
+var quest_button: Button
+var dash_button: Button
+var bat_pivot: Node3D
+var bat_drops: Array[Node3D] = []
 var game_paused := false
 var pause_layer: CanvasLayer
 var pause_status_label: Label
@@ -83,6 +101,15 @@ const SERVER_NAMES := [
     "СЕРВЕР 02 • КРИСТАЛЬНЫЕ ДЖУНГЛИ",
     "СЕРВЕР 03 • ОГНЕННЫЙ ВУЛКАН"
 ]
+const QUEST_NAMES := ["Чистка пляжа", "Охота на бандитов", "Опасность вулкана"]
+const QUEST_OBJECTIVES := ["Победи 5 врагов", "Победи 8 врагов", "Победи 12 врагов"]
+const QUEST_REQUIREMENTS := [5, 8, 12]
+const QUEST_REWARDS_COINS := [100, 250, 500]
+const QUEST_REWARDS_XP := [50, 120, 250]
+const BASIC_ATTACK_STAMINA := 12.0
+const FRUIT_SKILL_STAMINA := 20.0
+const DASH_STAMINA := 28.0
+const BAT_DROP_CHANCE := 0.05
 
 func _ready() -> void:
     randomize()
@@ -258,6 +285,13 @@ func _load_game_save() -> bool:
     coins = maxi(0, int(config.get_value("player", "coins", 0)))
     max_health = maxi(100, int(config.get_value("player", "max_health", 100)))
     health = clampi(int(config.get_value("player", "health", max_health)), 1, max_health)
+    stamina = clampf(float(config.get_value("player", "stamina", max_stamina)), 0.0, max_stamina)
+    bat_owned = bool(config.get_value("player", "bat_owned", false))
+    quest_index = clampi(int(config.get_value("quests", "index", 0)), 0, QUEST_NAMES.size())
+    quest_progress = maxi(0, int(config.get_value("quests", "progress", 0)))
+    quest_active = bool(config.get_value("quests", "active", false))
+    if quest_index < QUEST_NAMES.size():
+        quest_progress = mini(quest_progress, QUEST_REQUIREMENTS[quest_index])
     current_fruit = clampi(int(config.get_value("fruits", "selected", 0)), 0, FRUITS.size() - 1)
     current_skill = clampi(int(config.get_value("fruits", "skill", 0)), 0, 4)
     var inventory_value: Variant = config.get_value("fruits", "inventory", fruit_inventory)
@@ -278,6 +312,8 @@ func _load_game_save() -> bool:
         safe_position.y = clampf(safe_position.y, 0.8, 30.0)
         player.global_position = safe_position
     player.rotation.y = float(config.get_value("world", "player_rotation", 0.0))
+    if bat_owned:
+        _equip_player_bat()
     save_dirty = false
     return true
 
@@ -294,6 +330,11 @@ func _save_game() -> void:
     config.set_value("player", "coins", coins)
     config.set_value("player", "health", health)
     config.set_value("player", "max_health", max_health)
+    config.set_value("player", "stamina", stamina)
+    config.set_value("player", "bat_owned", bat_owned)
+    config.set_value("quests", "index", quest_index)
+    config.set_value("quests", "progress", quest_progress)
+    config.set_value("quests", "active", quest_active)
     config.set_value("fruits", "inventory", fruit_inventory)
     config.set_value("fruits", "mastery", fruit_mastery)
     config.set_value("fruits", "selected", current_fruit)
@@ -375,6 +416,11 @@ func _process(delta: float) -> void:
     ember_cooldown = maxf(0.0, ember_cooldown - delta)
     fruit_cooldown = maxf(0.0, fruit_cooldown - delta)
     invulnerability = maxf(0.0, invulnerability - delta)
+    dash_cooldown = maxf(0.0, dash_cooldown - delta)
+    dash_time = maxf(0.0, dash_time - delta)
+    stamina_regen_delay = maxf(0.0, stamina_regen_delay - delta)
+    if stamina_regen_delay <= 0.0 and dash_time <= 0.0:
+        stamina = minf(max_stamina, stamina + 24.0 * delta)
     attack_anim_time = maxf(0.0, attack_anim_time - delta)
     cast_anim_time = maxf(0.0, cast_anim_time - delta)
     hurt_anim_time = maxf(0.0, hurt_anim_time - delta)
@@ -387,6 +433,14 @@ func _process(delta: float) -> void:
         if is_instance_valid(palm_nodes[i]):
             palm_nodes[i].rotation.z = sin(palm_sway_time * 1.15 + float(i) * 1.7) * 0.045
             palm_nodes[i].rotation.x = cos(palm_sway_time * 0.85 + float(i) * 1.3) * 0.025
+    for drop in bat_drops.duplicate():
+        if not is_instance_valid(drop):
+            bat_drops.erase(drop)
+            continue
+        drop.rotation.y += delta * 1.4
+        drop.position.y = 0.45 + sin(Time.get_ticks_msec() * 0.003 + float(drop.get_instance_id() % 17)) * 0.12
+        if is_instance_valid(player) and player.global_position.distance_to(drop.global_position) < 1.8:
+            _pick_up_bat(drop)
     _update_hud()
 
 func _physics_process(delta: float) -> void:
@@ -406,12 +460,16 @@ func _physics_process(delta: float) -> void:
     forward = forward.normalized()
     right = right.normalized()
     var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-    var target_velocity := move_direction * 7.0
-    var current_horizontal := Vector3(player.velocity.x, 0.0, player.velocity.z)
-    var acceleration := 32.0 if input_vector.length() > 0.05 else 40.0
-    var next_horizontal := current_horizontal.move_toward(target_velocity, acceleration * delta)
-    player.velocity.x = next_horizontal.x
-    player.velocity.z = next_horizontal.z
+    if dash_time > 0.0:
+        player.velocity.x = dash_direction.x * 17.0
+        player.velocity.z = dash_direction.z * 17.0
+    else:
+        var target_velocity := move_direction * 7.0
+        var current_horizontal := Vector3(player.velocity.x, 0.0, player.velocity.z)
+        var acceleration := 32.0 if input_vector.length() > 0.05 else 40.0
+        var next_horizontal := current_horizontal.move_toward(target_velocity, acceleration * delta)
+        player.velocity.x = next_horizontal.x
+        player.velocity.z = next_horizontal.z
     player.velocity.y -= 24.0 * delta
     if player.is_on_floor():
         player.velocity.y = -0.5
@@ -915,7 +973,7 @@ func _build_hud() -> void:
     add_child(layer)
     var panel := PanelContainer.new()
     panel.position = Vector2(18, 18)
-    panel.custom_minimum_size = Vector2(360, 82)
+    panel.custom_minimum_size = Vector2(390, 172)
     layer.add_child(panel)
     var labels := VBoxContainer.new()
     panel.add_child(labels)
@@ -927,6 +985,12 @@ func _build_hud() -> void:
     labels.add_child(info_label)
     health_label = Label.new()
     labels.add_child(health_label)
+    health_bar = _make_status_bar(390.0, Color(0.12, 0.88, 0.26))
+    labels.add_child(health_bar)
+    stamina_label = Label.new()
+    labels.add_child(stamina_label)
+    stamina_bar = _make_status_bar(390.0, Color(0.12, 0.66, 1.0))
+    labels.add_child(stamina_bar)
     message_label = Label.new()
     message_label.text = "Побеждай врагов и собирай монеты!"
     message_label.position = Vector2(18, 112)
@@ -934,26 +998,39 @@ func _build_hud() -> void:
     layer.add_child(message_label)
     _build_virtual_joystick(layer)
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
+    dash_button = _make_action_button(layer, "РЫВОК", Vector2(-310, -105), Vector2(128, 64), _perform_dash)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
     skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
     ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
     mastery_label = Label.new()
-    mastery_label.position = Vector2(18, 145)
-    mastery_label.add_theme_font_size_override("font_size", 15)
+    mastery_label.position = Vector2(18, 205)
+    mastery_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(mastery_label)
+    quest_label = Label.new()
+    quest_label.position = Vector2(18, 235)
+    quest_label.size = Vector2(390, 54)
+    quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    quest_label.add_theme_font_size_override("font_size", 14)
+    layer.add_child(quest_label)
+    quest_button = _make_action_button(layer, "ВЗЯТЬ КВЕСТ", Vector2(-160, -390), Vector2(190, 54), _quest_action)
+    quest_button.anchor_left = 0.0
+    quest_button.anchor_right = 0.0
+    quest_button.anchor_top = 0.0
+    quest_button.anchor_bottom = 0.0
+    quest_button.position = Vector2(18, 295)
     merchant_button = _make_action_button(layer, "ТОРГОВЕЦ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
     merchant_button.anchor_left = 0.0
     merchant_button.anchor_right = 0.0
     merchant_button.anchor_top = 0.0
     merchant_button.anchor_bottom = 0.0
-    merchant_button.position = Vector2(18, 205)
+    merchant_button.position = Vector2(18, 360)
     merchant_button.visible = false
     fruit_roll_button = _make_action_button(layer, "КРУТИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
     fruit_roll_button.anchor_left = 0.0
     fruit_roll_button.anchor_right = 0.0
     fruit_roll_button.anchor_top = 0.0
     fruit_roll_button.anchor_bottom = 0.0
-    fruit_roll_button.position = Vector2(18, 270)
+    fruit_roll_button.position = Vector2(18, 425)
     fruit_roll_button.visible = false
 
     var pause_button := Button.new()
@@ -969,6 +1046,23 @@ func _build_hud() -> void:
     pause_button.add_theme_font_size_override("font_size", 25)
     pause_button.pressed.connect(_toggle_pause)
     layer.add_child(pause_button)
+
+func _make_status_bar(bar_width: float, fill_color: Color) -> ProgressBar:
+    var bar := ProgressBar.new()
+    bar.custom_minimum_size = Vector2(bar_width, 16.0)
+    bar.min_value = 0.0
+    bar.max_value = 100.0
+    bar.value = 100.0
+    bar.show_percentage = false
+    var background := StyleBoxFlat.new()
+    background.bg_color = Color(0.018, 0.03, 0.045, 0.9)
+    background.set_corner_radius_all(7)
+    var fill := StyleBoxFlat.new()
+    fill.bg_color = fill_color
+    fill.set_corner_radius_all(7)
+    bar.add_theme_stylebox_override("background", background)
+    bar.add_theme_stylebox_override("fill", fill)
+    return bar
 
 func _build_virtual_joystick(layer: CanvasLayer) -> void:
     joystick_base = Panel.new()
@@ -1002,6 +1096,130 @@ func _build_virtual_joystick(layer: CanvasLayer) -> void:
     knob_style.set_corner_radius_all(41)
     joystick_knob.add_theme_stylebox_override("panel", knob_style)
     joystick_base.add_child(joystick_knob)
+
+func _spend_stamina(amount: float) -> bool:
+    if stamina + 0.001 < amount:
+        message_label.text = "Не хватает стамины! Подожди восстановления."
+        return false
+    stamina = maxf(0.0, stamina - amount)
+    stamina_regen_delay = 0.85
+    _update_hud()
+    return true
+
+func _perform_dash() -> void:
+    if dash_cooldown > 0.0 or dash_time > 0.0:
+        return
+    if not _spend_stamina(DASH_STAMINA):
+        return
+    var input_vector := joystick_vector
+    for direction in held_directions.values():
+        input_vector += direction
+    var forward := -camera.global_basis.z
+    var right := camera.global_basis.x
+    forward.y = 0.0
+    right.y = 0.0
+    forward = forward.normalized()
+    right = right.normalized()
+    if input_vector.length() > 0.08:
+        dash_direction = (right * input_vector.x + forward * -input_vector.y).normalized()
+    else:
+        dash_direction = -player.global_basis.z
+        dash_direction.y = 0.0
+        dash_direction = dash_direction.normalized()
+    dash_time = 0.22
+    dash_cooldown = 0.55
+    invulnerability = maxf(invulnerability, 0.25)
+    message_label.text = "РЫВОК! -28 стамины"
+    _spawn_particle_burst(player.global_position + Vector3(0, 0.7, 0), Color(0.45, 0.85, 1.0), 12, 1.2, 0.08, 0.35)
+
+func _quest_action() -> void:
+    if quest_index >= QUEST_NAMES.size():
+        message_label.text = "Все квесты выполнены! Ты легенда островов."
+        return
+    if not quest_active:
+        quest_active = true
+        quest_progress = 0
+        message_label.text = "Квест принят: %s" % QUEST_NAMES[quest_index]
+    elif quest_progress >= QUEST_REQUIREMENTS[quest_index]:
+        var reward_coins: int = QUEST_REWARDS_COINS[quest_index]
+        var reward_xp: int = QUEST_REWARDS_XP[quest_index]
+        coins += reward_coins
+        xp += reward_xp
+        while xp >= level * 100:
+            xp -= level * 100
+            level += 1
+            max_health += 10
+            health = max_health
+        message_label.text = "КВЕСТ ВЫПОЛНЕН! +%d монет, +%d XP" % [reward_coins, reward_xp]
+        quest_index += 1
+        quest_progress = 0
+        quest_active = false
+    else:
+        message_label.text = "Продолжай квест: %d / %d" % [quest_progress, QUEST_REQUIREMENTS[quest_index]]
+    _update_hud()
+    _save_game()
+
+func _equip_player_bat() -> void:
+    if is_instance_valid(bat_pivot) or not is_instance_valid(right_arm):
+        return
+    bat_pivot = _make_bat_model(right_arm, Vector3(0.03, -0.55, -0.12), 0.78)
+
+func _make_bat_model(parent: Node3D, local_position: Vector3, scale_value: float) -> Node3D:
+    var root := Node3D.new()
+    root.position = local_position
+    root.scale = Vector3.ONE * scale_value
+    root.rotation.z = PI * 0.5
+    parent.add_child(root)
+
+    var handle := MeshInstance3D.new()
+    var handle_mesh := CylinderMesh.new()
+    handle_mesh.top_radius = 0.055
+    handle_mesh.bottom_radius = 0.055
+    handle_mesh.height = 0.72
+    handle.mesh = handle_mesh
+    handle.position = Vector3(0.0, 0.35, 0.0)
+    var handle_material := StandardMaterial3D.new()
+    handle_material.albedo_color = Color(0.36, 0.19, 0.09)
+    handle_material.roughness = 0.82
+    handle.material_override = handle_material
+    root.add_child(handle)
+
+    var barrel := MeshInstance3D.new()
+    var barrel_mesh := CylinderMesh.new()
+    barrel_mesh.top_radius = 0.13
+    barrel_mesh.bottom_radius = 0.105
+    barrel_mesh.height = 0.78
+    barrel.mesh = barrel_mesh
+    barrel.position = Vector3(0.0, 1.05, 0.0)
+    var barrel_material := StandardMaterial3D.new()
+    barrel_material.albedo_color = Color(0.77, 0.57, 0.32)
+    barrel_material.metallic = 0.05
+    barrel_material.roughness = 0.55
+    barrel.material_override = barrel_material
+    root.add_child(barrel)
+    return root
+
+func _spawn_bat_drop(world_position: Vector3) -> void:
+    var drop := Node3D.new()
+    drop.name = "DroppedBat"
+    drop.global_position = world_position + Vector3(0.0, 0.35, 0.0)
+    add_child(drop)
+    _make_bat_model(drop, Vector3.ZERO, 1.0)
+    bat_drops.append(drop)
+    message_label.text = "Враг выронил биту! Подбери её."
+
+func _pick_up_bat(drop: Node3D) -> void:
+    bat_drops.erase(drop)
+    if not bat_owned:
+        bat_owned = true
+        _equip_player_bat()
+        message_label.text = "БИТА ПОЛУЧЕНА! Удар теперь наносит 40 урона."
+    else:
+        coins += 35
+        message_label.text = "Запасная бита продана за 35 монет."
+    drop.queue_free()
+    _update_hud()
+    _save_game()
 
 func _toggle_pause() -> void:
     if game_paused:
@@ -1150,9 +1368,11 @@ func _roll_random_fruit() -> void:
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
         return
+    if not _spend_stamina(BASIC_ATTACK_STAMINA):
+        return
     attack_cooldown = 0.48
     attack_anim_time = 0.34
-    _damage_nearby(22, 2.6, false)
+    _damage_nearby(40 if bat_owned else 22, 3.0 if bat_owned else 2.6, false)
 
 func _cycle_fruit() -> void:
     var has_fruit := false
@@ -1192,6 +1412,8 @@ func _use_fruit_ability() -> void:
     var required_mastery: int = MASTERY_UNLOCKS[current_skill]
     if fruit_mastery[current_fruit] < required_mastery:
         message_label.text = "Нужно мастерство %d для этого навыка!" % required_mastery
+        return
+    if not _spend_stamina(FRUIT_SKILL_STAMINA):
         return
     fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65)
     cast_anim_time = 0.62
@@ -1427,8 +1649,15 @@ func damage_player(amount: int) -> void:
 
 func on_enemy_defeated(enemy: Node3D) -> void:
     enemies.erase(enemy)
-    xp += 25
-    coins += 5
+    var defeated_level := maxi(1, int(enemy.get("enemy_level")))
+    xp += 25 + defeated_level * 3
+    coins += 5 + defeated_level
+    if quest_active and quest_index < QUEST_NAMES.size():
+        quest_progress = mini(QUEST_REQUIREMENTS[quest_index], quest_progress + 1)
+        if quest_progress >= QUEST_REQUIREMENTS[quest_index]:
+            message_label.text = "КВЕСТ ГОТОВ! Вернись к значку квеста за наградой."
+    if randf() < BAT_DROP_CHANCE:
+        _spawn_bat_drop(enemy.global_position)
     while xp >= level * 100:
         xp -= level * 100
         level += 1
@@ -1442,7 +1671,38 @@ func _update_hud() -> void:
     if info_label:
         info_label.text = "Уровень %d   XP %d/%d   Монеты %d" % [level, xp, level * 100, coins]
     if health_label:
-        health_label.text = "HP %d / %d" % [health, max_health]
+        health_label.text = "ЗДОРОВЬЕ  %d / %d" % [health, max_health]
+    if health_bar:
+        health_bar.max_value = max_health
+        health_bar.value = health
+    if stamina_label:
+        stamina_label.text = "СТАМИНА  %d / %d" % [int(round(stamina)), int(max_stamina)]
+    if stamina_bar:
+        stamina_bar.max_value = max_stamina
+        stamina_bar.value = stamina
+    if dash_button:
+        dash_button.disabled = stamina < DASH_STAMINA or dash_cooldown > 0.0
+        dash_button.text = "РЫВОК %.1f" % dash_cooldown if dash_cooldown > 0.0 else "РЫВОК"
+    if quest_label:
+        if quest_index >= QUEST_NAMES.size():
+            quest_label.text = "КВЕСТЫ: ВСЁ ВЫПОЛНЕНО ✓"
+        elif not quest_active:
+            quest_label.text = "КВЕСТ: %s • %s • НАГРАДА %d МОНЕТ" % [QUEST_NAMES[quest_index], QUEST_OBJECTIVES[quest_index], QUEST_REWARDS_COINS[quest_index]]
+        else:
+            quest_label.text = "КВЕСТ: %s • %d / %d" % [QUEST_NAMES[quest_index], quest_progress, QUEST_REQUIREMENTS[quest_index]]
+    if quest_button:
+        if quest_index >= QUEST_NAMES.size():
+            quest_button.text = "КВЕСТЫ ВЫПОЛНЕНЫ"
+            quest_button.disabled = true
+        elif not quest_active:
+            quest_button.text = "ВЗЯТЬ КВЕСТ"
+            quest_button.disabled = false
+        elif quest_progress >= QUEST_REQUIREMENTS[quest_index]:
+            quest_button.text = "ЗАБРАТЬ НАГРАДУ"
+            quest_button.disabled = false
+        else:
+            quest_button.text = "КВЕСТ В ПРОЦЕССЕ"
+            quest_button.disabled = false
     var owns_current_fruit: bool = int(fruit_inventory[current_fruit]) > 0
     if ember_button:
         ember_button.visible = owns_current_fruit
