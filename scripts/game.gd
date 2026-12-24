@@ -37,8 +37,8 @@ var ember_cooldown := 0.0
 var fruit_cooldown := 0.0
 var current_fruit := 0
 var current_skill := 0
-var fruit_mastery := [0, 0, 0, 0, 0]
-var fruit_inventory := [0, 0, 0, 0, 0]
+var fruit_mastery := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var fruit_inventory := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
 const MASTERY_UNLOCKS := [0, 20, 60, 120, 200]
@@ -47,13 +47,35 @@ const FRUIT_SKILLS := [
     ["Ледяной осколок", "Морозный купол", "Ледяные шипы", "Снежная буря", "Абсолютный ноль"],
     ["Искра", "Громовой рывок", "Цепная молния", "Грозовой столб", "Божественный шторм"],
     ["Лианы", "Корневой захват", "Шипастый сад", "Цветочный вихрь", "Древний лес"],
-    ["Водяной шар", "Прилив", "Водяные клинки", "Цунами", "Морской дракон"]
+    ["Водяной шар", "Прилив", "Водяные клинки", "Цунами", "Морской дракон"],
+    ["Теневой коготь", "Поглощение", "Тёмный портал", "Крылья тьмы", "Вечная ночь"],
+    ["Световой луч", "Вспышка", "Сияющий щит", "Солнечный залп", "Суд света"],
+    ["Воздушный резак", "Вихрь", "Торнадо", "Небесный рывок", "Ураган"],
+    ["Каменный кулак", "Разлом", "Землетрясение", "Метеорит", "Гнев земли"],
+    ["Пламенное перо", "Крылья феникса", "Возрождение", "Огненный вихрь", "Вечное пламя"]
 ]
-const SKILL_DAMAGE := [ [24, 32, 38, 52, 75], [20, 28, 36, 48, 70], [22, 30, 42, 55, 78], [20, 30, 40, 54, 72], [22, 32, 40, 56, 76] ]
-const SKILL_RADIUS := [ [4.0, 4.8, 6.0, 7.0, 9.0], [4.0, 5.0, 6.0, 7.5, 9.0], [5.0, 5.5, 7.0, 8.0, 10.0], [4.5, 5.5, 6.5, 7.5, 9.0], [4.5, 5.5, 6.5, 8.0, 9.5] ]
-const FRUIT_COLORS := [Color(1.0, 0.2, 0.03), Color(0.25, 0.82, 1.0), Color(0.45, 0.65, 1.0), Color(0.12, 0.75, 0.2), Color(0.05, 0.55, 1.0)]
-const FRUITS := ["EMBER", "FROST", "THUNDER", "VINE", "TIDE"]
-const FRUIT_NAMES := ["Огненный", "Ледяной", "Грозовой", "Лесной", "Морской"]
+const SKILL_DAMAGE := [
+    [24, 32, 38, 52, 75], [20, 28, 36, 48, 70], [28, 38, 50, 66, 92],
+    [20, 30, 40, 54, 72], [22, 32, 40, 56, 76], [26, 36, 48, 64, 88],
+    [22, 32, 44, 58, 82], [20, 30, 42, 56, 78], [30, 42, 54, 72, 98],
+    [25, 36, 48, 68, 94]
+]
+const SKILL_RADIUS := [
+    [4.0, 4.8, 6.0, 7.0, 9.0], [4.0, 5.0, 6.0, 7.5, 9.0], [5.0, 5.5, 7.0, 8.0, 10.0],
+    [4.5, 5.5, 6.5, 7.5, 9.0], [4.5, 5.5, 6.5, 8.0, 9.5], [4.5, 5.5, 6.5, 8.0, 10.0],
+    [4.0, 5.0, 6.5, 8.0, 9.5], [5.0, 6.0, 7.0, 8.5, 10.0], [4.0, 5.5, 7.0, 8.5, 10.5],
+    [4.5, 5.5, 7.0, 8.5, 10.0]
+]
+const FRUIT_COLORS := [
+    Color(1.0, 0.2, 0.03), Color(0.25, 0.82, 1.0), Color(0.45, 0.65, 1.0),
+    Color(0.12, 0.75, 0.2), Color(0.05, 0.55, 1.0), Color(0.22, 0.08, 0.38),
+    Color(1.0, 0.88, 0.25), Color(0.45, 0.9, 1.0), Color(0.55, 0.34, 0.16),
+    Color(1.0, 0.42, 0.08)
+]
+const FRUITS := ["EMBER", "FROST", "THUNDER", "VINE", "TIDE", "SHADOW", "LIGHT", "WIND", "QUAKE", "PHOENIX"]
+const FRUIT_NAMES := ["Огненный", "Ледяной", "Грозовой", "Лесной", "Морской", "Теневой", "Световой", "Ветровой", "Земляной", "Феникс"]
+const FRUIT_RARITIES := ["ОБЫЧНЫЙ", "НЕОБЫЧНЫЙ", "МИФИЧЕСКИЙ", "РЕДКИЙ", "ЭПИЧЕСКИЙ", "ЛЕГЕНДАРНЫЙ", "РЕДКИЙ", "НЕОБЫЧНЫЙ", "ЛЕГЕНДАРНЫЙ", "МИФИЧЕСКИЙ"]
+const FRUIT_ROLL_WEIGHTS := [30, 20, 1, 14, 10, 7, 8, 5, 3, 2]
 var fruit_button: Button
 var invulnerability := 0.0
 var health_label: Label
@@ -1652,11 +1674,18 @@ func _roll_random_fruit() -> void:
         message_label.text = "Торговец: нужно 1000 монет, у тебя %d." % coins
         return
     coins -= 1000
-    var rolled_fruit := randi_range(0, FRUITS.size() - 1)
+    var roll := randi_range(1, 100)
+    var cumulative := 0
+    var rolled_fruit := 0
+    for i in range(FRUIT_ROLL_WEIGHTS.size()):
+        cumulative += FRUIT_ROLL_WEIGHTS[i]
+        if roll <= cumulative:
+            rolled_fruit = i
+            break
     fruit_inventory[rolled_fruit] += 1
     current_fruit = rolled_fruit
     current_skill = 0
-    message_label.text = "УДАЧА! Выпал %s фрукт! В инвентаре: %d шт." % [FRUIT_NAMES[rolled_fruit], fruit_inventory[rolled_fruit]]
+    message_label.text = "ВЫПАЛ %s • %s! В инвентаре: %d шт." % [FRUIT_RARITIES[rolled_fruit], FRUITS[rolled_fruit], fruit_inventory[rolled_fruit]]
     _update_hud()
     _save_game()
 
@@ -1728,7 +1757,8 @@ func _use_fruit_ability() -> void:
         2:
             hits = _damage_nearby(damage, radius, true)
             _show_lightning()
-            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[2], 36 + current_skill * 8, 3.2, 0.12, 0.65)
+            _show_element_burst(FRUIT_COLORS[2], radius)
+            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[2], 44 + current_skill * 10, 3.8, 0.13, 0.8)
         3:
             hits = _damage_nearby(damage, radius, true)
             _show_vines()
@@ -1737,6 +1767,26 @@ func _use_fruit_ability() -> void:
             hits = _damage_nearby(damage, radius, true)
             _show_fruit_impact(FRUIT_COLORS[4], radius, current_skill)
             _spawn_particle_burst(player.global_position + Vector3(0, 0.5, 0), Color(0.55, 0.9, 1.0), 40 + current_skill * 8, 3.5, 0.13, 0.9)
+        5:
+            hits = _damage_nearby(damage, radius, true)
+            _show_fruit_impact(FRUIT_COLORS[5], radius, current_skill)
+            _spawn_particle_burst(player.global_position, FRUIT_COLORS[5], 42 + current_skill * 8, 3.8, 0.16, 0.95)
+        6:
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[6], radius)
+            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[6], 38 + current_skill * 8, 3.2, 0.14, 0.75)
+        7:
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[7], radius)
+            _spawn_particle_burst(player.global_position, FRUIT_COLORS[7], 48 + current_skill * 8, 4.5, 0.12, 0.8)
+        8:
+            hits = _damage_nearby(damage, radius, true)
+            _show_fruit_impact(FRUIT_COLORS[8], radius, current_skill)
+            _spawn_particle_burst(player.global_position, FRUIT_COLORS[8], 34 + current_skill * 8, 2.8, 0.2, 0.9)
+        9:
+            hits = _damage_nearby(damage, radius, true)
+            _show_element_burst(FRUIT_COLORS[9], radius)
+            _spawn_particle_burst(player.global_position + Vector3(0, 0.8, 0), FRUIT_COLORS[9], 50 + current_skill * 10, 4.0, 0.17, 1.0)
     if hits > 0:
         fruit_mastery[current_fruit] += hits * (5 + current_skill * 2)
         message_label.text = "%s! +%d мастерства" % [FRUIT_SKILLS[current_fruit][current_skill], hits * (5 + current_skill * 2)]
@@ -2026,7 +2076,7 @@ func _update_hud() -> void:
         skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
     if mastery_label:
         if owns_current_fruit:
-            mastery_label.text = "МАСТЕРСТВО %s: %d XP   •   %s   •   В инвентаре: %d" % [FRUITS[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
+            mastery_label.text = "%s • %s • МАСТЕРСТВО %d • %s • В ИНВЕНТАРЕ: %d" % [FRUITS[current_fruit], FRUIT_RARITIES[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
         else:
             mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 1000 монет"
     if merchant_button:
