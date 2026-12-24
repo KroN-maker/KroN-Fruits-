@@ -22,12 +22,12 @@ var fruit_mastery := [0, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
 const MASTERY_UNLOCKS := [0, 20, 60, 120, 200]
-const FRUIT_SKILLS := [\
-    ["Огненный шар", "Пламенный рывок", "Огненный дождь", "Вулкан", "Солнечный дракон"],\
-    ["Ледяной осколок", "Морозный купол", "Ледяные шипы", "Снежная буря", "Абсолютный ноль"],\
-    ["Искра", "Громовой рывок", "Цепная молния", "Грозовой столб", "Божественный шторм"],\
-    ["Лианы", "Корневой захват", "Шипастый сад", "Цветочный вихрь", "Древний лес"],\
-    ["Водяной шар", "Прилив", "Водяные клинки", "Цунами", "Морской дракон"]\
+const FRUIT_SKILLS := [
+    ["Огненный шар", "Пламенный рывок", "Огненный дождь", "Вулкан", "Солнечный дракон"],
+    ["Ледяной осколок", "Морозный купол", "Ледяные шипы", "Снежная буря", "Абсолютный ноль"],
+    ["Искра", "Громовой рывок", "Цепная молния", "Грозовой столб", "Божественный шторм"],
+    ["Лианы", "Корневой захват", "Шипастый сад", "Цветочный вихрь", "Древний лес"],
+    ["Водяной шар", "Прилив", "Водяные клинки", "Цунами", "Морской дракон"]
 ]
 const SKILL_DAMAGE := [ [24, 32, 38, 52, 75], [20, 28, 36, 48, 70], [22, 30, 42, 55, 78], [20, 30, 40, 54, 72], [22, 32, 40, 56, 76] ]
 const SKILL_RADIUS := [ [4.0, 4.8, 6.0, 7.0, 9.0], [4.0, 5.0, 6.0, 7.5, 9.0], [5.0, 5.5, 7.0, 8.0, 10.0], [4.5, 5.5, 6.5, 7.5, 9.0], [4.5, 5.5, 6.5, 8.0, 9.5] ]
@@ -366,7 +366,7 @@ func _build_hud() -> void:
     _make_hold_button(layer, "▶", Vector2(168, -122), Vector2(64, 64), "right", Vector2(1, 0))
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
-    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)\n    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)\n    mastery_label = Label.new()\n    mastery_label.position = Vector2(18, 145)\n    mastery_label.add_theme_font_size_override("font_size", 15)\n    layer.add_child(mastery_label)
+    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)n    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)n    mastery_label = Label.new()n    mastery_label.position = Vector2(18, 145)n    mastery_label.add_theme_font_size_override("font_size", 15)n    layer.add_child(mastery_label)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
