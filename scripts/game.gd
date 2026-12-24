@@ -39,6 +39,8 @@ var fruit_cooldown := 0.0
 var current_fruit := 0
 var current_skill := 0
 var fruit_mastery := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+var fruit_awakened := [false, false, false, false, false, false, false, false, false, false]
+var awakening_button: Button
 var fruit_inventory := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
@@ -406,6 +408,11 @@ func _load_game_save() -> bool:
         for i in range(FRUITS.size()):
             var saved_amount := int(inventory_value[i]) if i < inventory_value.size() else 0
             fruit_inventory.append(maxi(0, saved_amount))
+    var awakened_value: Variant = config.get_value("fruits", "awakened", fruit_awakened)
+    if awakened_value is Array:
+        fruit_awakened.clear()
+        for i in range(FRUITS.size()):
+            fruit_awakened.append(bool(awakened_value[i]) if i < awakened_value.size() else false)
     var mastery_value: Variant = config.get_value("fruits", "mastery", fruit_mastery)
     if mastery_value is Array:
         fruit_mastery.clear()
@@ -451,6 +458,7 @@ func _save_game() -> void:
     config.set_value("quests", "active", quest_active)
     config.set_value("fruits", "inventory", fruit_inventory)
     config.set_value("fruits", "mastery", fruit_mastery)
+    config.set_value("fruits", "awakened", fruit_awakened)
     config.set_value("fruits", "selected", current_fruit)
     config.set_value("fruits", "skill", current_skill)
     config.set_value("world", "player_position", player.global_position)
@@ -1424,7 +1432,7 @@ func _build_hud() -> void:
     var labels := VBoxContainer.new()
     panel.add_child(labels)
     var title := Label.new()
-    title.text = "KroN Fruits  •  ВЕРСИЯ 2.0"
+    title.text = "KroN Fruits  •  ВЕРСИЯ 3.0"
     title.add_theme_font_size_override("font_size", 19)
     labels.add_child(title)
     info_label = Label.new()
@@ -1455,6 +1463,12 @@ func _build_hud() -> void:
     jump_button = _make_action_button(layer, "ПРЫЖОК ⤴", Vector2(-310, -180), Vector2(128, 64), _jump_pressed)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
     skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
+    awakening_button = _make_action_button(layer, "ПРОБУЖДЕНИЕ", Vector2(-238, 86), Vector2(220, 54), _awaken_current_fruit)
+    awakening_button.anchor_left = 1.0
+    awakening_button.anchor_right = 1.0
+    awakening_button.anchor_top = 0.0
+    awakening_button.anchor_bottom = 0.0
+    awakening_button.visible = false
     ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
     mastery_label = Label.new()
     mastery_label.position = Vector2(18, 224)
@@ -1857,6 +1871,21 @@ func _basic_attack() -> void:
         message_label.text = "КОМБО %d/3%s" % [combo_step, " • ФИНИШЕР!" if combo_step == 3 else ""]
     _update_hud()
 
+func _awaken_current_fruit() -> void:
+    if fruit_inventory[current_fruit] <= 0:
+        return
+    if fruit_mastery[current_fruit] < 200:
+        message_label.text = "Для пробуждения нужно мастерство 200!"
+        return
+    if bool(fruit_awakened[current_fruit]):
+        message_label.text = "Этот фрукт уже пробуждён!"
+        return
+    fruit_awakened[current_fruit] = true
+    message_label.text = "ПРОБУЖДЕНИЕ %s! УРОН +50%% • РАДИУС +20%% • ПЕРЕЗАРЯДКА -10%%" % FRUITS[current_fruit]
+    _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[current_fruit], 100, 5.5, 0.2, 1.25)
+    _update_hud()
+    _save_game()
+
 func _cycle_fruit() -> void:
     var has_fruit := false
     for amount in fruit_inventory:
@@ -1898,10 +1927,12 @@ func _use_fruit_ability() -> void:
         return
     if not _spend_stamina(FRUIT_SKILL_STAMINA):
         return
-    fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65)
+    fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65) * (0.9 if bool(fruit_awakened[current_fruit]) else 1.0)
     cast_anim_time = 0.62
-    var damage: int = int(round(float(SKILL_DAMAGE[current_fruit][current_skill]) * (1.0 + float(stat_fruit) * 0.035)))
-    var radius: float = SKILL_RADIUS[current_fruit][current_skill]
+    var awakened := bool(fruit_awakened[current_fruit])
+    var awakening_power := 1.5 if awakened else 1.0
+    var damage: int = int(round(float(SKILL_DAMAGE[current_fruit][current_skill]) * (1.0 + float(stat_fruit) * 0.035) * awakening_power))
+    var radius: float = SKILL_RADIUS[current_fruit][current_skill] * (1.2 if awakened else 1.0)
     var hits := 0
     match current_fruit:
         0:
@@ -2231,9 +2262,13 @@ func _update_hud() -> void:
     if skill_button:
         skill_button.visible = owns_current_fruit
         skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
+    if awakening_button:
+        awakening_button.visible = owns_current_fruit and fruit_mastery[current_fruit] >= 200
+        awakening_button.disabled = bool(fruit_awakened[current_fruit])
+        awakening_button.text = "✓ ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ПРОБУДИТЬ ФРУКТ"
     if mastery_label:
         if owns_current_fruit:
-            mastery_label.text = "%s • %s • МАСТЕРСТВО %d • %s • В ИНВЕНТАРЕ: %d" % [FRUITS[current_fruit], FRUIT_RARITIES[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], fruit_inventory[current_fruit]]
+            mastery_label.text = "%s • %s • МАСТЕРСТВО %d • %s • %s • В ИНВЕНТАРЕ: %d" % [FRUITS[current_fruit], FRUIT_RARITIES[current_fruit], fruit_mastery[current_fruit], FRUIT_SKILLS[current_fruit][current_skill], "ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ОБЫЧНЫЙ", fruit_inventory[current_fruit]]
         else:
             mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 1000 монет"
     if merchant_button:
