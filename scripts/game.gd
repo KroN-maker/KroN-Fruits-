@@ -660,7 +660,7 @@ func _build_world() -> void:
     add_child(sun)
 
     # Deep blue ocean surrounding the archipelago.
-    _make_cylinder(145.0, 0.7, Vector3(0, -1.65, 0), Color(0.025, 0.25, 0.42), false)
+    _make_cylinder(145.0, 0.7, Vector3(0, -0.35, 0), Color(0.015, 0.16, 0.34, 1.0), false)
     _make_island(Vector3.ZERO, 25.0, Color(0.18, 0.49, 0.22))
     _make_island(Vector3(43, 0, 0), 13.0, Color(0.24, 0.56, 0.25))
     _make_island(Vector3(-43, 0, -12), 14.0, Color(0.14, 0.39, 0.18))
@@ -1138,8 +1138,10 @@ func _make_cylinder(radius: float, height: float, pos: Vector3, color: Color, so
     mesh_instance.mesh = mesh
     mesh_instance.position = pos
     var material := StandardMaterial3D.new()
-    material.albedo_color = color
-    material.roughness = 0.95
+    material.albedo_color = Color(color.r, color.g, color.b, 1.0)
+    material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+    material.roughness = 0.32
+    material.metallic = 0.08
     mesh_instance.material_override = material
     add_child(mesh_instance)
     if solid:
