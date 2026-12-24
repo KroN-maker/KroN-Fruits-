@@ -21,6 +21,17 @@ var info_label: Label
 var message_label: Label
 var ember_button: Button
 var spawn_timer := 0.0
+var camera_yaw := 0.0
+var camera_pitch := -0.18
+var camera_distance := 7.0
+var look_touch := -1
+var last_look_position := Vector2.ZERO
+var player_visual: Node3D
+var left_arm: Node3D
+var right_arm: Node3D
+var left_leg: Node3D
+var right_leg: Node3D
+var walk_time := 0.0
 
 func _ready() -> void:
     randomize()
@@ -29,6 +40,29 @@ func _ready() -> void:
     _build_hud()
     for i in range(STARTING_ENEMIES):
         _spawn_enemy()
+
+func _input(event: InputEvent) -> void:
+    if event is InputEventScreenTouch:
+        if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > 100.0:
+            look_touch = event.index
+            last_look_position = event.position
+        elif not event.pressed and event.index == look_touch:
+            look_touch = -1
+    elif event is InputEventScreenDrag and event.index == look_touch:
+        _rotate_camera(event.position - last_look_position)
+        last_look_position = event.position
+    elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            look_touch = 99
+            last_look_position = event.position
+        else:
+            look_touch = -1
+    elif event is InputEventMouseMotion and look_touch == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+        _rotate_camera(event.relative)
+
+func _rotate_camera(delta: Vector2) -> void:
+    camera_yaw -= delta.x * 0.006
+    camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.75, 0.28)
 
 func _process(delta: float) -> void:
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
@@ -66,9 +100,20 @@ func _physics_process(delta: float) -> void:
     player.global_position.z = clampf(player.global_position.z, -22.0, 22.0)
     if move_direction.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-move_direction.x, -move_direction.z), delta * 11.0)
-    var desired_camera := player.global_position + Vector3(0, 5.2, 8.5)
-    camera.global_position = camera.global_position.lerp(desired_camera, 1.0 - exp(-5.0 * delta))
-    camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
+    if player_visual:
+        var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
+        walk_time += delta * (10.0 if moving else 2.0)
+        var swing := sin(walk_time) * (0.62 if moving else 0.025)
+        left_arm.rotation.x = swing
+        right_arm.rotation.x = -swing
+        left_leg.rotation.x = -swing
+        right_leg.rotation.x = swing
+        player_visual.position.y = 0.04 + (absf(sin(walk_time * 2.0)) * 0.045 if moving else 0.0)
+    var target := player.global_position + Vector3(0, 1.25, 0)
+    var orbit := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch)) * camera_distance
+    var desired_camera := target + orbit
+    camera.global_position = camera.global_position.lerp(desired_camera, 1.0 - exp(-9.0 * delta))
+    camera.look_at(target, Vector3.UP)
 
 func _build_world() -> void:
     var world_environment := WorldEnvironment.new()
@@ -101,6 +146,10 @@ func _build_world() -> void:
         _make_palm(Vector3(cos(angle) * radius, 0, sin(angle) * radius))
     for i in range(7):
         _make_rock(Vector3(randf_range(-15, 15), 0.25, randf_range(-15, 15)))
+    for i in range(34):
+        var a := randf() * TAU
+        var r := randf_range(7.0, 17.0)
+        _make_bush(Vector3(cos(a) * r, 0.0, sin(a) * r))
 
 func _make_cylinder(radius: float, height: float, pos: Vector3, color: Color, solid: bool) -> void:
     var mesh_instance := MeshInstance3D.new()
@@ -172,6 +221,20 @@ func _make_palm(pos: Vector3) -> void:
         leaf.material_override = leaf_material
         add_child(leaf)
 
+func _make_bush(pos: Vector3) -> void:
+    for j in range(3):
+        var bush := MeshInstance3D.new()
+        var mesh := SphereMesh.new()
+        mesh.radius = randf_range(0.35, 0.62)
+        mesh.height = mesh.radius * 1.7
+        bush.mesh = mesh
+        bush.position = pos + Vector3(randf_range(-0.35, 0.35), 0.35, randf_range(-0.35, 0.35))
+        bush.scale = Vector3(1.1, 0.75, 1.0)
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color(0.12, randf_range(0.32, 0.48), 0.12)
+        bush.material_override = mat
+        add_child(bush)
+
 func _make_rock(pos: Vector3) -> void:
     var rock := MeshInstance3D.new()
     var mesh := SphereMesh.new()
@@ -185,31 +248,63 @@ func _make_rock(pos: Vector3) -> void:
     rock.material_override = material
     add_child(rock)
 
+func _make_block(parent: Node3D, node_name: String, size: Vector3, pos: Vector3, color: Color) -> MeshInstance3D:
+    var part := MeshInstance3D.new()
+    part.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = size
+    part.mesh = mesh
+    part.position = pos
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.roughness = 0.78
+    part.material_override = material
+    parent.add_child(part)
+    return part
+
 func _build_player() -> void:
     player = CharacterBody3D.new()
     player.name = "Player"
-    player.position = Vector3(0, 1.2, 4)
-    var visual := MeshInstance3D.new()
-    var capsule := CapsuleMesh.new()
-    capsule.radius = 0.45
-    capsule.height = 1.8
-    visual.mesh = capsule
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.12, 0.28, 0.78)
-    visual.material_override = material
-    player.add_child(visual)
+    player.position = Vector3(0, 1.1, 4)
     var collision := CollisionShape3D.new()
     var shape := CapsuleShape3D.new()
-    shape.radius = 0.45
-    shape.height = 1.8
+    shape.radius = 0.42
+    shape.height = 2.0
     collision.shape = shape
     player.add_child(collision)
+    player_visual = Node3D.new()
+    player_visual.name = "RobloxAvatar"
+    player.add_child(player_visual)
+    var skin := Color(1.0, 0.72, 0.48)
+    var shirt := Color(0.08, 0.32, 0.95)
+    var pants := Color(0.12, 0.16, 0.24)
+    _make_block(player_visual, "Torso", Vector3(0.92, 0.95, 0.48), Vector3(0, 0.05, 0), shirt)
+    _make_block(player_visual, "Head", Vector3(0.68, 0.68, 0.68), Vector3(0, 0.88, 0), skin)
+    _make_block(player_visual, "Hair", Vector3(0.72, 0.18, 0.72), Vector3(0, 1.25, 0), Color(0.16, 0.09, 0.045))
+    _make_block(player_visual, "Face", Vector3(0.36, 0.08, 0.025), Vector3(0, 0.9, -0.35), Color(0.12, 0.08, 0.06))
+    left_arm = Node3D.new()
+    left_arm.position = Vector3(-0.62, 0.42, 0)
+    player_visual.add_child(left_arm)
+    _make_block(left_arm, "LeftArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin)
+    right_arm = Node3D.new()
+    right_arm.position = Vector3(0.62, 0.42, 0)
+    player_visual.add_child(right_arm)
+    _make_block(right_arm, "RightArm", Vector3(0.3, 0.78, 0.34), Vector3(0, -0.34, 0), skin)
+    left_leg = Node3D.new()
+    left_leg.position = Vector3(-0.24, -0.48, 0)
+    player_visual.add_child(left_leg)
+    _make_block(left_leg, "LeftLeg", Vector3(0.36, 0.72, 0.4), Vector3(0, -0.34, 0), pants)
+    right_leg = Node3D.new()
+    right_leg.position = Vector3(0.24, -0.48, 0)
+    player_visual.add_child(right_leg)
+    _make_block(right_leg, "RightLeg", Vector3(0.36, 0.72, 0.4), Vector3(0, -0.34, 0), pants)
     add_child(player)
     camera = Camera3D.new()
-    camera.position = Vector3(0, 5.2, 8.5)
     camera.current = true
+    camera.fov = 72.0
     add_child(camera)
-    camera.look_at(player.global_position + Vector3(0, 1, 0), Vector3.UP)
+    camera.global_position = player.global_position + Vector3(0, 4.0, 7.0)
+    camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 
 func _spawn_enemy() -> void:
     if enemies.size() >= MAX_ENEMIES:
