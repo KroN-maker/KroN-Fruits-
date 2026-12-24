@@ -45,6 +45,7 @@ var fruit_inventory := [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 var mastery_label: Label
 var skill_button: Button
 var fruit_button: Button
+var skill_action_buttons: Array[Button] = []
 var invulnerability := 0.0
 var health_label: Label
 var info_label: Label
@@ -447,8 +448,7 @@ func _unhandled_input(event: InputEvent) -> void:
             if _is_inside_joystick(event.position):
                 joystick_touch = event.index
                 _update_virtual_joystick(event.position)
-            elif event.position.x > get_viewport().get_visible_rect().size.x * 0.5 and event.position.y > 100.0:
-                # The right half of the screen is reserved for camera look.
+            elif _is_inside_camera_look_area(event.position):
                 look_touch = event.index
                 last_look_position = event.position
         else:
@@ -465,16 +465,22 @@ func _unhandled_input(event: InputEvent) -> void:
             _rotate_camera(event.position - last_look_position)
             last_look_position = event.position
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-        if event.pressed:
+        if event.pressed and _is_inside_camera_look_area(event.position):
             look_touch = 99
             last_look_position = event.position
-        else:
+        elif not event.pressed and look_touch == 99:
             look_touch = -1
     elif event is InputEventMouseMotion and look_touch == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         _rotate_camera(event.relative)
 
 func _is_inside_joystick(screen_position: Vector2) -> bool:
     return is_instance_valid(joystick_base) and joystick_base.get_global_rect().has_point(screen_position)
+
+func _is_inside_camera_look_area(screen_position: Vector2) -> bool:
+    var viewport_size := get_viewport().get_visible_rect().size
+    # Camera is controlled only by dragging in the open upper/middle right-side zone.
+    # Bottom action buttons and the entire left movement side never rotate the camera.
+    return screen_position.x >= viewport_size.x * 0.55 and screen_position.y >= viewport_size.y * 0.16 and screen_position.y <= viewport_size.y * 0.70
 
 func _update_virtual_joystick(screen_position: Vector2) -> void:
     if not is_instance_valid(joystick_base) or not is_instance_valid(joystick_knob):
@@ -489,9 +495,9 @@ func _center_joystick_knob() -> void:
         joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
 
 func _rotate_camera(delta: Vector2) -> void:
-    # Dragging right/down turns the view right/down (non-inverted touch controls).
-    camera_yaw += delta.x * 0.006
-    camera_pitch = clampf(camera_pitch + delta.y * 0.004, -0.75, 0.28)
+    # Natural drag: swipe right looks right; swipe up looks up.
+    camera_yaw -= delta.x * 0.006
+    camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.75, 0.28)
 
 func _process(delta: float) -> void:
     if not game_started:
@@ -1376,15 +1382,43 @@ func _spawn_enemy() -> void:
         for active_enemy in enemies:
             if is_instance_valid(active_enemy) and bool(active_enemy.get("is_boss")):
                 return
+    var spawn_points: Array[Vector3] = [Vector3(-5, 1, -5), Vector3(6, 1, -4), Vector3(-6, 1, 7), Vector3(7, 1, 6)]
+    var zone_center := Vector3.ZERO
+    if spawn_boss or volcano_distance < 16.0:
+        zone_center = Vector3(0, 1, -51)
+        spawn_points = [Vector3(-8, 1, -56), Vector3(8, 1, -56), Vector3(-8, 1, -46), Vector3(8, 1, -46)]
+    elif second_sea_distance < 13.0:
+        zone_center = Vector3(48, 1, -43)
+        spawn_points = [Vector3(40, 1, -49), Vector3(56, 1, -49), Vector3(40, 1, -37), Vector3(56, 1, -37)]
+    elif third_sea_distance < 14.0:
+        zone_center = Vector3(-58, 1, 42)
+        spawn_points = [Vector3(-66, 1, 36), Vector3(-50, 1, 36), Vector3(-66, 1, 48), Vector3(-50, 1, 48)]
+    elif jungle_distance < 14.0:
+        zone_center = Vector3(-43, 1, -12)
+        spawn_points = [Vector3(-51, 1, -18), Vector3(-35, 1, -18), Vector3(-51, 1, -6), Vector3(-35, 1, -6)]
+    elif market_distance < 13.0:
+        zone_center = Vector3(43, 1, 0)
+        spawn_points = [Vector3(35, 1, -6), Vector3(51, 1, -6), Vector3(35, 1, 6), Vector3(51, 1, 6)]
+    else:
+        zone_center = Vector3.ZERO
+
+    # Select a predefined camp point with the fewest nearby enemies.
+    var selected_spawn: Vector3 = spawn_points[0]
+    var lowest_occupancy := 999
+    for point in spawn_points:
+        var occupancy := 0
+        for other in enemies:
+            if is_instance_valid(other) and other.global_position.distance_to(point) < 5.0:
+                occupancy += 1
+        if occupancy < lowest_occupancy:
+            lowest_occupancy = occupancy
+            selected_spawn = point
+    var spawn_position := selected_spawn
+    if spawn_boss:
+        spawn_position = Vector3(0, 1, -51)
     var enemy = ENEMY_SCRIPT.new()
-    var angle := randf() * TAU
-    var radius := randf_range(5.0, 7.5)
-    var spawn_position := player.global_position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-    spawn_position.x = clampf(spawn_position.x, -88.0, 88.0)
-    spawn_position.z = clampf(spawn_position.z, -88.0, 88.0)
-    spawn_position.y = 1.0
     enemy.position = spawn_position
-    enemy.setup(player, self, "АДМИРАЛ МАГМЫ • БОСС" if spawn_boss else enemy_title, 15 if spawn_boss else enemy_level, Color(0.55, 0.08, 0.025) if spawn_boss else shirt_tint, Color(1.0, 0.34, 0.08) if spawn_boss else skin_tint, Color(0.16, 0.055, 0.035) if spawn_boss else pants_tint, spawn_boss)
+    enemy.setup(player, self, "АДМИРАЛ МАГМЫ • БОСС" if spawn_boss else enemy_title, 15 if spawn_boss else enemy_level, Color(0.55, 0.08, 0.025) if spawn_boss else shirt_tint, Color(1.0, 0.34, 0.08) if spawn_boss else skin_tint, Color(0.16, 0.055, 0.035) if spawn_boss else pants_tint, spawn_boss, spawn_position, 14.0 if spawn_boss else 12.0, 22.0 if spawn_boss else 18.0)
     add_child(enemy)
     enemies.append(enemy)
 
@@ -1428,7 +1462,12 @@ func _build_hud() -> void:
     dash_button = _make_action_button(layer, "РЫВОК", Vector2(-310, -105), Vector2(128, 64), _perform_dash)
     jump_button = _make_action_button(layer, "ПРЫЖОК ⤴", Vector2(-310, -180), Vector2(128, 64), _jump_pressed)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
-    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
+    skill_button = _make_action_button(layer, "НАВЫКИ", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
+    # Five independent named ability buttons, one for each mastery skill.
+    for skill_index in range(5):
+        var ability_button := _make_action_button(layer, "НАВЫК %d" % (skill_index + 1), Vector2(-160, -390 - skill_index * 54), Vector2(150, 48), _use_fruit_ability_for_skill.bind(skill_index))
+        ability_button.add_theme_font_size_override("font_size", 13)
+        skill_action_buttons.append(ability_button)
     awakening_button = _make_action_button(layer, "ПРОБУЖДЕНИЕ", Vector2(-238, 86), Vector2(220, 54), _awaken_current_fruit)
     awakening_button.anchor_left = 1.0
     awakening_button.anchor_right = 1.0
@@ -1436,6 +1475,7 @@ func _build_hud() -> void:
     awakening_button.anchor_bottom = 0.0
     awakening_button.visible = false
     ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
+    ember_button.visible = false
     mastery_label = Label.new()
     mastery_label.position = Vector2(18, 224)
     mastery_label.add_theme_font_size_override("font_size", 14)
@@ -2025,6 +2065,13 @@ func _cycle_skill() -> void:
     message_label.text = "Выбран навык: %s" % FruitCatalog.FRUIT_SKILLS[current_fruit][current_skill]
     _save_game()
 
+func _use_fruit_ability_for_skill(skill_index: int) -> void:
+    if skill_index < 0 or skill_index >= 5:
+        return
+    current_skill = skill_index
+    _update_hud()
+    _use_fruit_ability()
+
 func _use_fruit_ability() -> void:
     if fruit_inventory[current_fruit] <= 0:
         message_label.text = "У тебя нет фрукта! Купи случайный у торговца за 100 монет."
@@ -2366,13 +2413,19 @@ func _update_hud() -> void:
             quest_button.disabled = false
     var owns_current_fruit: bool = int(fruit_inventory[current_fruit]) > 0
     if ember_button:
-        ember_button.visible = owns_current_fruit
-        ember_button.text = ("WAIT  %.1f" % fruit_cooldown) if fruit_cooldown > 0.0 else "СПОСОБНОСТЬ"
+        ember_button.visible = false
     if fruit_button:
         fruit_button.text = "🍎 " + (FruitCatalog.FRUITS[current_fruit] if owns_current_fruit else "НЕТ ФРУКТА")
     if skill_button:
-        skill_button.visible = owns_current_fruit
-        skill_button.text = "НАВЫК %d/5 ▶" % [current_skill + 1]
+        skill_button.visible = false
+    for skill_index in range(skill_action_buttons.size()):
+        var ability_button := skill_action_buttons[skill_index]
+        ability_button.visible = owns_current_fruit
+        var skill_name: String = FruitCatalog.FRUIT_SKILLS[current_fruit][skill_index]
+        var required_mastery: int = FruitCatalog.MASTERY_UNLOCKS[skill_index]
+        var unlocked := fruit_mastery[current_fruit] >= required_mastery
+        ability_button.text = ("⏳ " if fruit_cooldown > 0.0 and skill_index == current_skill else "") + skill_name if unlocked else "ЗАКРЫТО • " + skill_name
+        ability_button.disabled = not unlocked or fruit_cooldown > 0.0
     if awakening_button:
         awakening_button.visible = owns_current_fruit and fruit_mastery[current_fruit] >= 200
         awakening_button.disabled = bool(fruit_awakened[current_fruit])
