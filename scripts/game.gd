@@ -15,6 +15,11 @@ var health := 100
 var max_health := 100
 var attack_cooldown := 0.0
 var ember_cooldown := 0.0
+var fruit_cooldown := 0.0
+var current_fruit := 0
+const FRUITS := ["EMBER", "FROST", "THUNDER", "VINE", "TIDE"]
+const FRUIT_NAMES := ["Огненный", "Ледяной", "Грозовой", "Лесной", "Морской"]
+var fruit_button: Button
 var invulnerability := 0.0
 var health_label: Label
 var info_label: Label
@@ -67,6 +72,7 @@ func _rotate_camera(delta: Vector2) -> void:
 func _process(delta: float) -> void:
     attack_cooldown = maxf(0.0, attack_cooldown - delta)
     ember_cooldown = maxf(0.0, ember_cooldown - delta)
+    fruit_cooldown = maxf(0.0, fruit_cooldown - delta)
     invulnerability = maxf(0.0, invulnerability - delta)
     spawn_timer = maxf(0.0, spawn_timer - delta)
     if enemies.size() < STARTING_ENEMIES and spawn_timer <= 0.0:
@@ -344,7 +350,8 @@ func _build_hud() -> void:
     _make_hold_button(layer, "◀", Vector2(32, -122), Vector2(64, 64), "left", Vector2(-1, 0))
     _make_hold_button(layer, "▶", Vector2(168, -122), Vector2(64, 64), "right", Vector2(1, 0))
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
-    ember_button = _make_action_button(layer, "EMBER", Vector2(-160, -180), Vector2(132, 64), _ember_attack)
+    fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
+    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -380,13 +387,103 @@ func _basic_attack() -> void:
     attack_cooldown = 0.48
     _damage_nearby(22, 2.6, false)
 
-func _ember_attack() -> void:
-    if ember_cooldown > 0.0:
+func _cycle_fruit() -> void:
+    current_fruit = (current_fruit + 1) % FRUITS.size()
+    message_label.text = "Получен фрукт: %s!" % FRUIT_NAMES[current_fruit]
+    _update_hud()
+
+func _use_fruit_ability() -> void:
+    if fruit_cooldown > 0.0:
+        message_label.text = "Способность перезаряжается!"
         return
-    ember_cooldown = 5.0
-    _damage_nearby(55, 6.0, true)
-    _show_ember_burst()
-    message_label.text = "EMBER! Огненная волна!"
+    fruit_cooldown = 6.0
+    match current_fruit:
+        0:
+            _damage_nearby(55, 6.0, true)
+            _show_element_burst(Color(1.0, 0.18, 0.015), 6.5)
+            message_label.text = "EMBER: огненный взрыв!"
+        1:
+            _damage_nearby(34, 7.0, true)
+            _show_element_burst(Color(0.25, 0.82, 1.0), 7.0)
+            message_label.text = "FROST: ледяная буря!"
+        2:
+            _damage_nearby(48, 9.0, true)
+            _show_lightning()
+            message_label.text = "THUNDER: удар молнии!"
+        3:
+            _damage_nearby(42, 7.5, true)
+            _show_vines()
+            message_label.text = "VINE: шипастые корни!"
+        4:
+            _damage_nearby(38, 8.0, true)
+            _show_element_burst(Color(0.05, 0.55, 1.0), 8.0)
+            message_label.text = "TIDE: приливная волна!"
+    _update_hud()
+
+func _show_element_burst(tint: Color, final_scale: float) -> void:
+    var burst := MeshInstance3D.new()
+    var sphere := SphereMesh.new()
+    sphere.radius = 1.0
+    sphere.height = 2.0
+    burst.mesh = sphere
+    burst.position = player.global_position + Vector3(0, 0.9, 0)
+    burst.scale = Vector3(0.25, 0.25, 0.25)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(tint.r, tint.g, tint.b, 0.62)
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.emission_enabled = true
+    material.emission = tint
+    burst.material_override = material
+    add_child(burst)
+    var tween := create_tween()
+    tween.set_parallel(true)
+    tween.tween_property(burst, "scale", Vector3(final_scale, final_scale, final_scale), 0.55)
+    tween.tween_property(material, "albedo_color:a", 0.0, 0.55)
+    tween.chain().tween_callback(burst.queue_free)
+
+func _show_lightning() -> void:
+    for enemy in enemies.duplicate():
+        if not is_instance_valid(enemy):
+            continue
+        if player.global_position.distance_to(enemy.global_position) <= 9.0:
+            var bolt := MeshInstance3D.new()
+            var mesh := CylinderMesh.new()
+            mesh.top_radius = 0.07
+            mesh.bottom_radius = 0.22
+            mesh.height = 5.0
+            bolt.mesh = mesh
+            bolt.position = enemy.global_position + Vector3(0, 2.5, 0)
+            var mat := StandardMaterial3D.new()
+            mat.albedo_color = Color(0.5, 0.85, 1.0)
+            mat.emission_enabled = true
+            mat.emission = Color(0.25, 0.65, 1.0)
+            bolt.material_override = mat
+            add_child(bolt)
+            var tw := create_tween()
+            tw.tween_interval(0.18)
+            tw.tween_callback(bolt.queue_free)
+
+func _show_vines() -> void:
+    for i in range(10):
+        var vine := MeshInstance3D.new()
+        var mesh := CylinderMesh.new()
+        mesh.top_radius = 0.12
+        mesh.bottom_radius = 0.3
+        mesh.height = randf_range(1.5, 3.2)
+        vine.mesh = mesh
+        var angle := TAU * float(i) / 10.0
+        vine.position = player.global_position + Vector3(cos(angle) * 3.4, mesh.height * 0.5, sin(angle) * 3.4)
+        vine.rotation.z = randf_range(-0.3, 0.3)
+        var mat := StandardMaterial3D.new()
+        mat.albedo_color = Color(0.08, 0.65, 0.18)
+        mat.emission_enabled = true
+        mat.emission = Color(0.02, 0.2, 0.04)
+        vine.material_override = mat
+        add_child(vine)
+        var tw := create_tween()
+        tw.tween_property(vine, "scale", Vector3(1, 0.01, 1), 0.8).set_delay(0.5)
+        tw.tween_callback(vine.queue_free)
 
 func _damage_nearby(amount: int, radius: float, area_attack: bool) -> void:
     var hit_count := 0
@@ -452,4 +549,6 @@ func _update_hud() -> void:
     if health_label:
         health_label.text = "HP %d / %d" % [health, max_health]
     if ember_button:
-        ember_button.text = ("EMBER  %.1f" % ember_cooldown) if ember_cooldown > 0.0 else "EMBER"
+        ember_button.text = ("WAIT  %.1f" % fruit_cooldown) if fruit_cooldown > 0.0 else "СПОСОБНОСТЬ"
+    if fruit_button:
+        fruit_button.text = "🍎 " + FRUITS[current_fruit]
