@@ -955,16 +955,44 @@ func _build_player() -> void:
 func _spawn_enemy() -> void:
     if enemies.size() >= MAX_ENEMIES or not is_instance_valid(player):
         return
+    var player_point := Vector2(player.global_position.x, player.global_position.z)
+    var market_distance := player_point.distance_to(Vector2(43.0, 0.0))
+    var jungle_distance := player_point.distance_to(Vector2(-43.0, -12.0))
+    var volcano_distance := player_point.distance_to(Vector2(0.0, -51.0))
+
+    var enemy_title := "Пляжный головорез"
+    var enemy_level := 1
+    var shirt_tint := Color(0.12, 0.34, 0.88)
+    var skin_tint := Color(1.0, 0.76, 0.52)
+    var pants_tint := Color(0.12, 0.16, 0.28)
+    if volcano_distance < 16.0 and volcano_distance < market_distance and volcano_distance < jungle_distance:
+        enemy_title = "Лавовый громила"
+        enemy_level = 10
+        shirt_tint = Color(0.62, 0.12, 0.055)
+        skin_tint = Color(0.92, 0.42, 0.22)
+        pants_tint = Color(0.20, 0.07, 0.055)
+    elif jungle_distance < 14.0 and jungle_distance < market_distance:
+        enemy_title = "Лесной разбойник"
+        enemy_level = 6
+        shirt_tint = Color(0.10, 0.42, 0.18)
+        skin_tint = Color(0.72, 0.49, 0.30)
+        pants_tint = Color(0.15, 0.24, 0.12)
+    elif market_distance < 13.0:
+        enemy_title = "Рыночный налётчик"
+        enemy_level = 3
+        shirt_tint = Color(0.42, 0.16, 0.56)
+        skin_tint = Color(0.88, 0.61, 0.40)
+        pants_tint = Color(0.18, 0.13, 0.24)
+
     var enemy = ENEMY_SCRIPT.new()
-    # Keep encounters close to the active player, including the other islands.
     var angle := randf() * TAU
-    var radius := randf_range(9.0, 14.0)
+    var radius := randf_range(5.0, 7.5)
     var spawn_position := player.global_position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
     spawn_position.x = clampf(spawn_position.x, -62.0, 62.0)
     spawn_position.z = clampf(spawn_position.z, -62.0, 62.0)
     spawn_position.y = 1.0
     enemy.position = spawn_position
-    enemy.setup(player, self)
+    enemy.setup(player, self, enemy_title, enemy_level, shirt_tint, skin_tint, pants_tint)
     add_child(enemy)
     enemies.append(enemy)
 
