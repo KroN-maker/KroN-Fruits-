@@ -20,6 +20,7 @@ var dash_cooldown := 0.0
 var dash_time := 0.0
 var dash_direction := Vector3.ZERO
 var bat_owned := false
+var magma_boss_defeated := false
 var quest_index := 0
 var quest_progress := 0
 var quest_active := false
@@ -287,6 +288,7 @@ func _load_game_save() -> bool:
     health = clampi(int(config.get_value("player", "health", max_health)), 1, max_health)
     stamina = clampf(float(config.get_value("player", "stamina", max_stamina)), 0.0, max_stamina)
     bat_owned = bool(config.get_value("player", "bat_owned", false))
+    magma_boss_defeated = bool(config.get_value("world", "magma_boss_defeated", false))
     quest_index = clampi(int(config.get_value("quests", "index", 0)), 0, QUEST_NAMES.size())
     quest_progress = maxi(0, int(config.get_value("quests", "progress", 0)))
     quest_active = bool(config.get_value("quests", "active", false))
@@ -332,6 +334,7 @@ func _save_game() -> void:
     config.set_value("player", "max_health", max_health)
     config.set_value("player", "stamina", stamina)
     config.set_value("player", "bat_owned", bat_owned)
+    config.set_value("world", "magma_boss_defeated", magma_boss_defeated)
     config.set_value("quests", "index", quest_index)
     config.set_value("quests", "progress", quest_progress)
     config.set_value("quests", "active", quest_active)
@@ -996,6 +999,11 @@ func _spawn_enemy() -> void:
         skin_tint = Color(0.88, 0.61, 0.40)
         pants_tint = Color(0.18, 0.13, 0.24)
 
+    var spawn_boss := volcano_distance < 16.0 and level >= 10 and not magma_boss_defeated
+    if spawn_boss:
+        for active_enemy in enemies:
+            if is_instance_valid(active_enemy) and bool(active_enemy.get("is_boss")):
+                return
     var enemy = ENEMY_SCRIPT.new()
     var angle := randf() * TAU
     var radius := randf_range(5.0, 7.5)
@@ -1004,7 +1012,7 @@ func _spawn_enemy() -> void:
     spawn_position.z = clampf(spawn_position.z, -62.0, 62.0)
     spawn_position.y = 1.0
     enemy.position = spawn_position
-    enemy.setup(player, self, enemy_title, enemy_level, shirt_tint, skin_tint, pants_tint)
+    enemy.setup(player, self, "АДМИРАЛ МАГМЫ • БОСС" if spawn_boss else enemy_title, 15 if spawn_boss else enemy_level, Color(0.55, 0.08, 0.025) if spawn_boss else shirt_tint, Color(1.0, 0.34, 0.08) if spawn_boss else skin_tint, Color(0.16, 0.055, 0.035) if spawn_boss else pants_tint, spawn_boss)
     add_child(enemy)
     enemies.append(enemy)
 
@@ -1692,8 +1700,14 @@ func damage_player(amount: int) -> void:
 func on_enemy_defeated(enemy: Node3D) -> void:
     enemies.erase(enemy)
     var defeated_level := maxi(1, int(enemy.get("enemy_level")))
+    var defeated_boss := bool(enemy.get("is_boss"))
     xp += 25 + defeated_level * 3
     coins += 5 + defeated_level
+    if defeated_boss:
+        magma_boss_defeated = true
+        xp += 500
+        coins += 1000
+        message_label.text = "БОСС ПОБЕЖДЁН! +500 XP • +1000 МОНЕТ!"
     if quest_active and quest_index < QUEST_NAMES.size():
         quest_progress = mini(QUEST_REQUIREMENTS[quest_index], quest_progress + 1)
         if quest_progress >= QUEST_REQUIREMENTS[quest_index]:
@@ -1711,7 +1725,8 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 
 func _update_hud() -> void:
     if info_label:
-        info_label.text = "Уровень %d   XP %d/%d   Монеты %d%s" % [level, xp, level * 100, coins, "   •   БИТА" if bat_owned else ""]
+        var island_hint := " • ВУЛКАН: БОСС ПОБЕЖДЁН" if magma_boss_defeated else (" • ВУЛКАН: БОСС ОТ УР.10" if level < 10 else "")
+        info_label.text = "Уровень %d   XP %d/%d   Монеты %d%s%s" % [level, xp, level * 100, coins, "   •   БИТА" if bat_owned else "", island_hint]
     if health_label:
         health_label.text = "ЗДОРОВЬЕ  %d / %d" % [health, max_health]
     if health_bar:
