@@ -314,7 +314,8 @@ func _input(event: InputEvent) -> void:
             if _is_inside_joystick(event.position):
                 joystick_touch = event.index
                 _update_virtual_joystick(event.position)
-            elif event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > 100.0:
+            elif event.position.x > get_viewport().get_visible_rect().size.x * 0.5 and event.position.y > 100.0:
+                # The right half of the screen is reserved for camera look.
                 look_touch = event.index
                 last_look_position = event.position
         else:
@@ -355,8 +356,9 @@ func _center_joystick_knob() -> void:
         joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
 
 func _rotate_camera(delta: Vector2) -> void:
-    camera_yaw -= delta.x * 0.006
-    camera_pitch = clampf(camera_pitch - delta.y * 0.004, -0.75, 0.28)
+    # Dragging right/down turns the view right/down (non-inverted touch controls).
+    camera_yaw += delta.x * 0.006
+    camera_pitch = clampf(camera_pitch + delta.y * 0.004, -0.75, 0.28)
 
 func _process(delta: float) -> void:
     if not game_started:
