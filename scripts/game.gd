@@ -61,6 +61,11 @@ var palm_sway_time := 0.0
 var merchant: Node3D
 var merchant_button: Button
 var fruit_roll_button: Button
+var joystick_base: Panel
+var joystick_knob: Panel
+var joystick_touch := -1
+var joystick_vector := Vector2.ZERO
+const JOYSTICK_RADIUS := 68.0
 
 var game_started := false
 var selected_server := 0
@@ -305,14 +310,26 @@ func _input(event: InputEvent) -> void:
     if not game_started:
         return
     if event is InputEventScreenTouch:
-        if event.pressed and event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > 100.0:
-            look_touch = event.index
+        if event.pressed:
+            if _is_inside_joystick(event.position):
+                joystick_touch = event.index
+                _update_virtual_joystick(event.position)
+            elif event.position.x > get_viewport().get_visible_rect().size.x * 0.42 and event.position.y > 100.0:
+                look_touch = event.index
+                last_look_position = event.position
+        else:
+            if event.index == joystick_touch:
+                joystick_touch = -1
+                joystick_vector = Vector2.ZERO
+                _center_joystick_knob()
+            if event.index == look_touch:
+                look_touch = -1
+    elif event is InputEventScreenDrag:
+        if event.index == joystick_touch:
+            _update_virtual_joystick(event.position)
+        elif event.index == look_touch:
+            _rotate_camera(event.position - last_look_position)
             last_look_position = event.position
-        elif not event.pressed and event.index == look_touch:
-            look_touch = -1
-    elif event is InputEventScreenDrag and event.index == look_touch:
-        _rotate_camera(event.position - last_look_position)
-        last_look_position = event.position
     elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
         if event.pressed:
             look_touch = 99
@@ -321,6 +338,21 @@ func _input(event: InputEvent) -> void:
             look_touch = -1
     elif event is InputEventMouseMotion and look_touch == 99 and Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
         _rotate_camera(event.relative)
+
+func _is_inside_joystick(screen_position: Vector2) -> bool:
+    return is_instance_valid(joystick_base) and joystick_base.get_global_rect().has_point(screen_position)
+
+func _update_virtual_joystick(screen_position: Vector2) -> void:
+    if not is_instance_valid(joystick_base) or not is_instance_valid(joystick_knob):
+        return
+    var center := joystick_base.get_global_rect().get_center()
+    var displacement := (screen_position - center).limit_length(JOYSTICK_RADIUS)
+    joystick_vector = displacement / JOYSTICK_RADIUS
+    joystick_knob.position = joystick_base.size * 0.5 + displacement - joystick_knob.size * 0.5
+
+func _center_joystick_knob() -> void:
+    if is_instance_valid(joystick_knob) and is_instance_valid(joystick_base):
+        joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
 
 func _rotate_camera(delta: Vector2) -> void:
     camera_yaw -= delta.x * 0.006
@@ -359,6 +391,7 @@ func _physics_process(delta: float) -> void:
     input_vector.y = float(Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN)) - float(Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP))
     for direction in held_directions.values():
         input_vector += direction
+    input_vector += joystick_vector
     input_vector = input_vector.limit_length(1.0)
     var forward := -camera.global_basis.z
     var right := camera.global_basis.x
@@ -367,8 +400,12 @@ func _physics_process(delta: float) -> void:
     forward = forward.normalized()
     right = right.normalized()
     var move_direction := (right * input_vector.x + forward * -input_vector.y).normalized()
-    player.velocity.x = move_direction.x * 6.5
-    player.velocity.z = move_direction.z * 6.5
+    var target_velocity := move_direction * 7.0
+    var current_horizontal := Vector3(player.velocity.x, 0.0, player.velocity.z)
+    var acceleration := 32.0 if input_vector.length() > 0.05 else 40.0
+    var next_horizontal := current_horizontal.move_toward(target_velocity, acceleration * delta)
+    player.velocity.x = next_horizontal.x
+    player.velocity.z = next_horizontal.z
     player.velocity.y -= 24.0 * delta
     if player.is_on_floor():
         player.velocity.y = -0.5
@@ -884,10 +921,7 @@ func _build_hud() -> void:
     message_label.position = Vector2(18, 112)
     message_label.add_theme_font_size_override("font_size", 16)
     layer.add_child(message_label)
-    _make_hold_button(layer, "▲", Vector2(100, -190), Vector2(64, 64), "up", Vector2(0, -1))
-    _make_hold_button(layer, "▼", Vector2(100, -55), Vector2(64, 64), "down", Vector2(0, 1))
-    _make_hold_button(layer, "◀", Vector2(32, -122), Vector2(64, 64), "left", Vector2(-1, 0))
-    _make_hold_button(layer, "▶", Vector2(168, -122), Vector2(64, 64), "right", Vector2(1, 0))
+    _build_virtual_joystick(layer)
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
     skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
@@ -910,6 +944,39 @@ func _build_hud() -> void:
     fruit_roll_button.anchor_bottom = 0.0
     fruit_roll_button.position = Vector2(18, 270)
     fruit_roll_button.visible = false
+
+func _build_virtual_joystick(layer: CanvasLayer) -> void:
+    joystick_base = Panel.new()
+    joystick_base.name = "MovementJoystick"
+    joystick_base.anchor_left = 0.0
+    joystick_base.anchor_right = 0.0
+    joystick_base.anchor_top = 1.0
+    joystick_base.anchor_bottom = 1.0
+    joystick_base.offset_left = 28.0
+    joystick_base.offset_top = -218.0
+    joystick_base.offset_right = 212.0
+    joystick_base.offset_bottom = -34.0
+    joystick_base.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var base_style := StyleBoxFlat.new()
+    base_style.bg_color = Color(0.035, 0.075, 0.11, 0.56)
+    base_style.border_color = Color(0.48, 0.78, 0.9, 0.78)
+    base_style.set_border_width_all(3)
+    base_style.set_corner_radius_all(92)
+    joystick_base.add_theme_stylebox_override("panel", base_style)
+    layer.add_child(joystick_base)
+
+    joystick_knob = Panel.new()
+    joystick_knob.name = "MovementKnob"
+    joystick_knob.size = Vector2(82.0, 82.0)
+    joystick_knob.position = joystick_base.size * 0.5 - joystick_knob.size * 0.5
+    joystick_knob.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    var knob_style := StyleBoxFlat.new()
+    knob_style.bg_color = Color(0.22, 0.66, 0.82, 0.88)
+    knob_style.border_color = Color(0.78, 0.94, 1.0, 0.95)
+    knob_style.set_border_width_all(3)
+    knob_style.set_corner_radius_all(41)
+    joystick_knob.add_theme_stylebox_override("panel", knob_style)
+    joystick_base.add_child(joystick_knob)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
