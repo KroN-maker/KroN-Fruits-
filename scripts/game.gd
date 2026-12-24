@@ -566,7 +566,7 @@ func _physics_process(delta: float) -> void:
     else:
         coyote_time = maxf(0.0, coyote_time - delta)
     jump_buffer_time = maxf(0.0, jump_buffer_time - delta)
-    if Input.is_key_just_pressed(KEY_SPACE):
+    if Input.is_action_just_pressed("ui_accept"):
         _jump_pressed()
     if jump_buffer_time > 0.0 and coyote_time > 0.0:
         player.velocity.y = 9.2
