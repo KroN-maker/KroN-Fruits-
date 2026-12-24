@@ -74,6 +74,7 @@ var palm_sway_time := 0.0
 var merchant: Node3D
 var merchant_button: Button
 var fruit_roll_button: Button
+var fruit_roll_in_progress := false
 var health_bar: ProgressBar
 var stamina_bar: ProgressBar
 var stamina_label: Label
@@ -1789,13 +1790,21 @@ func _trade_with_merchant() -> void:
     _save_game()
 
 func _roll_random_fruit() -> void:
+    if fruit_roll_in_progress:
+        return
     if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
         message_label.text = "Найди торговца на восточном острове!"
         return
     if coins < 100:
         message_label.text = "Торговец: нужно 100 монет, у тебя %d." % coins
         return
+
+    fruit_roll_in_progress = true
     coins -= 100
+    if is_instance_valid(fruit_roll_button):
+        fruit_roll_button.disabled = true
+
+    # Determine the actual reward first; the animation only reveals this result.
     var roll := randi_range(1, 100)
     var cumulative := 0
     var rolled_fruit := 0
@@ -1804,12 +1813,117 @@ func _roll_random_fruit() -> void:
         if roll <= cumulative:
             rolled_fruit = i
             break
+
+    var roll_layer := CanvasLayer.new()
+    roll_layer.layer = 70
+    roll_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(roll_layer)
+
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.015, 0.02, 0.055, 0.88)
+    shade.mouse_filter = Control.MOUSE_FILTER_STOP
+    roll_layer.add_child(shade)
+
+    var center := CenterContainer.new()
+    center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    center.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    roll_layer.add_child(center)
+
+    var panel := PanelContainer.new()
+    panel.custom_minimum_size = Vector2(300, 252)
+    center.add_child(panel)
+
+    var column := VBoxContainer.new()
+    column.alignment = BoxContainer.ALIGNMENT_CENTER
+    column.add_theme_constant_override("separation", 12)
+    panel.add_child(column)
+
+    var title := Label.new()
+    title.text = "ПРОКРУТКА ФРУКТА"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 21)
+    column.add_child(title)
+
+    var symbol := Label.new()
+    symbol.text = "✦"
+    symbol.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    symbol.add_theme_font_size_override("font_size", 58)
+    column.add_child(symbol)
+
+    var fruit_name := Label.new()
+    fruit_name.text = "..."
+    fruit_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    fruit_name.add_theme_font_size_override("font_size", 28)
+    fruit_name.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+    column.add_child(fruit_name)
+
+    var rarity_label := Label.new()
+    rarity_label.text = "ВЫБИРАЕМ..."
+    rarity_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    rarity_label.add_theme_font_size_override("font_size", 17)
+    column.add_child(rarity_label)
+
+    var hint := Label.new()
+    hint.text = "Торговец забрал 100 монет"
+    hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    hint.add_theme_font_size_override("font_size", 13)
+    column.add_child(hint)
+
+    # Fast previews gradually slow down like a real roulette.
+    var preview_index := 0
+    for step in range(30):
+        preview_index = randi_range(0, FruitCatalog.FRUITS.size() - 1)
+        if step == 29:
+            preview_index = rolled_fruit
+        symbol.add_theme_color_override("font_color", FruitCatalog.FRUIT_COLORS[preview_index])
+        fruit_name.text = FruitCatalog.FRUITS[preview_index]
+        fruit_name.add_theme_color_override("font_color", FruitCatalog.FRUIT_COLORS[preview_index])
+        rarity_label.text = FruitCatalog.FRUIT_RARITIES[preview_index]
+        rarity_label.add_theme_color_override("font_color", _fruit_rarity_color(FruitCatalog.FRUIT_RARITIES[preview_index]))
+        var wait_time := lerpf(0.045, 0.24, float(step) / 29.0)
+        await get_tree().create_timer(wait_time).timeout
+
     fruit_inventory[rolled_fruit] += 1
     current_fruit = rolled_fruit
     current_skill = 0
-    message_label.text = "ТОРГОВЕЦ ФРУКТАМИ: ВЫПАЛ %s • %s! В ИНВЕНТАРЕ: %d шт." % [FruitCatalog.FRUIT_RARITIES[rolled_fruit], FruitCatalog.FRUITS[rolled_fruit], fruit_inventory[rolled_fruit]]
+    symbol.text = "★"
+    symbol.add_theme_font_size_override("font_size", 68)
+    fruit_name.text = FruitCatalog.FRUIT_NAMES[rolled_fruit] + " • " + FruitCatalog.FRUITS[rolled_fruit]
+    fruit_name.add_theme_color_override("font_color", FruitCatalog.FRUIT_COLORS[rolled_fruit])
+    rarity_label.text = "ВЫПАЛО: " + FruitCatalog.FRUIT_RARITIES[rolled_fruit]
+    rarity_label.add_theme_color_override("font_color", _fruit_rarity_color(FruitCatalog.FRUIT_RARITIES[rolled_fruit]))
+    hint.text = "Фрукт добавлен в инвентарь: %d шт." % fruit_inventory[rolled_fruit]
+    var pulse := create_tween()
+    pulse.tween_property(panel, "scale", Vector2(1.06, 1.06), 0.14)
+    pulse.tween_property(panel, "scale", Vector2.ONE, 0.18)
+    message_label.text = "ВЫПАЛ %s • %s!" % [FruitCatalog.FRUIT_RARITIES[rolled_fruit], FruitCatalog.FRUITS[rolled_fruit]]
     _update_hud()
     _save_game()
+
+    await get_tree().create_timer(1.25).timeout
+    if is_instance_valid(roll_layer):
+        roll_layer.queue_free()
+    fruit_roll_in_progress = false
+    if is_instance_valid(fruit_roll_button):
+        fruit_roll_button.disabled = false
+    _update_hud()
+
+
+func _fruit_rarity_color(rarity: String) -> Color:
+    match rarity:
+        "МИФИЧЕСКИЙ":
+            return Color(0.8, 0.35, 1.0)
+        "ЛЕГЕНДАРНЫЙ":
+            return Color(1.0, 0.72, 0.18)
+        "ЭПИЧЕСКИЙ":
+            return Color(1.0, 0.35, 0.65)
+        "РЕДКИЙ":
+            return Color(0.3, 0.7, 1.0)
+        "НЕОБЫЧНЫЙ":
+            return Color(0.35, 0.9, 0.5)
+        _:
+            return Color(0.88, 0.9, 1.0)
 
 func _basic_attack() -> void:
     if attack_cooldown > 0.0:
@@ -2235,7 +2349,7 @@ func _update_hud() -> void:
         if owns_current_fruit:
             mastery_label.text = "%s • %s • МАСТЕРСТВО %d • %s • %s • В ИНВЕНТАРЕ: %d" % [FruitCatalog.FRUITS[current_fruit], FruitCatalog.FRUIT_RARITIES[current_fruit], fruit_mastery[current_fruit], FruitCatalog.FRUIT_SKILLS[current_fruit][current_skill], "ПРОБУЖДЁН" if bool(fruit_awakened[current_fruit]) else "ОБЫЧНЫЙ", fruit_inventory[current_fruit]]
         else:
-            mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 1000 монет"
+            mastery_label.text = "ФРУКТ НЕ ПОЛУЧЕН • Купи случайный у торговца за 100 монет"
     if merchant_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
         merchant_button.visible = near_merchant
