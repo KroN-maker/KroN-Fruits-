@@ -32,9 +32,9 @@ func setup(player: Node3D, game_node: Node, display_name: String = "Пляжны
     skin_color = skin_tint
     pants_color = pants_tint
     is_boss = boss_value
-    health = 850 if is_boss else 48 + enemy_level * 12
-    speed = 2.65 if is_boss else 2.1 + float(mini(enemy_level, 12)) * 0.075
-    enemy_damage = 24 if is_boss else 7 + enemy_level
+    health = 850 if is_boss else mini(2400, 48 + enemy_level * 2)
+    speed = 2.65 if is_boss else 2.1 + float(mini(enemy_level, 30)) * 0.02
+    enemy_damage = 24 if is_boss else clampi(7 + int(enemy_level / 35), 7, 55)
 
 func _part(parent: Node3D, part_name: String, size: Vector3, pos: Vector3, color: Color) -> void:
     var mesh_instance := MeshInstance3D.new()
