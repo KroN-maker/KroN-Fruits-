@@ -61,3 +61,10 @@ Progress is saved automatically and can also be saved manually from the pause me
 - Second Sea is locked until level 700; Third Sea is locked until level 1500. Attempts to enter early return the player to the starting island.
 - Added named NPCs for the First, Second, and Third Seas and expanded enemy variants.
 - High-level enemies have bounded health and damage scaling so level 700/1500 areas remain playable.
+
+
+## Fruit rarity update (1.4.0)
+
+- Fruit gacha now uses weighted drop chances: Ember 40%, Frost 30%, Thunder 18%, Vine 9%, Tide 3%.
+- Fruits display rarity tier, mastery, selected skill, and inventory quantity.
+- Duplicate fruit rolls increase the owned quantity while retaining the fruit's mastery progression.
