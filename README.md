@@ -1,6 +1,6 @@
-# KroN Fruits 1.0.0
+# KroN Fruits 1.1.0 — Blox Fruits-inspired update
 
-KroN Fruits is a 3D third-person mobile action-adventure built with Godot 4.4 and designed for Android.
+KroN Fruits is a 3D third-person mobile island RPG inspired by the progression, fruit powers, quests and boss fights of Blox Fruits. It is an original game, not an official Blox Fruits product.
 
 ## Game features
 
@@ -8,6 +8,7 @@ KroN Fruits is a 3D third-person mobile action-adventure built with Godot 4.4 an
 - Block-style R6-inspired hero and named enemies with distinct outfits, rounded heads, movement and attack animations.
 - Enemies have visible names and levels: Beach Thug (Lv. 1), Market Raider (Lv. 3), Jungle Bandit (Lv. 6), and Lava Brute (Lv. 10).
 - Enemies carry wooden bats. Every defeated enemy has a 5% chance to drop a wooden bat that can be picked up; owning a bat increases melee damage.
+- Level 10 volcano boss: Magma Admiral, with 850 HP, stronger attacks, oversized model, persistent defeat state and a reward of 500 bonus XP and 1000 coins.
 - Health and stamina bars, stamina regeneration, and a dodge dash that consumes stamina and briefly protects the player.
 - Basic attacks and fruit skills also consume stamina.
 - Three kill quests with coin and XP rewards, saved per local profile.
