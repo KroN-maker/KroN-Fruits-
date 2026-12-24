@@ -1887,21 +1887,53 @@ func _roll_random_fruit() -> void:
     fruit_inventory[rolled_fruit] += 1
     current_fruit = rolled_fruit
     current_skill = 0
-    symbol.text = "★"
-    symbol.add_theme_font_size_override("font_size", 68)
+    var final_rarity: String = FruitCatalog.FRUIT_RARITIES[rolled_fruit]
+    var is_legendary := final_rarity == "ЛЕГЕНДАРНЫЙ"
+    var is_mythic := final_rarity == "МИФИЧЕСКИЙ"
+    var is_rare_reveal := is_legendary or is_mythic
+
+    # Rare rewards get their own dramatic reveal without changing the roll odds.
+    if is_rare_reveal:
+        title.text = "⚡ ОСОБАЯ НАХОДКА ⚡" if is_legendary else "✦ НЕВЕРОЯТНАЯ НАХОДКА ✦"
+        title.add_theme_font_size_override("font_size", 23 if is_legendary else 21)
+        shade.color = Color(0.10, 0.065, 0.005, 0.96) if is_legendary else Color(0.075, 0.005, 0.12, 0.97)
+        rarity_label.text = "ЛЕГЕНДАРНЫЙ!!!" if is_legendary else "МИФИЧЕСКИЙ!!!!!!!!"
+        rarity_label.add_theme_font_size_override("font_size", 25 if is_legendary else 27)
+        rarity_label.add_theme_color_override("font_color", Color(1.0, 0.72, 0.12) if is_legendary else Color(0.92, 0.35, 1.0))
+        symbol.text = "✹" if is_legendary else "✦"
+        symbol.add_theme_font_size_override("font_size", 88 if is_legendary else 100)
+        hint.text = "ТЕБЕ ОЧЕНЬ ПОВЕЗЛО!" if is_legendary else "ЭТО МИФИЧЕСКИЙ ФРУКТ!"
+        # Brief full-screen flash, then a strong expanding reward pulse.
+        var flash := ColorRect.new()
+        flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        flash.color = Color(1.0, 0.78, 0.2, 0.0) if is_legendary else Color(0.78, 0.18, 1.0, 0.0)
+        flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+        roll_layer.add_child(flash)
+        var flash_tween := create_tween()
+        flash_tween.tween_property(flash, "color:a", 0.48 if is_legendary else 0.62, 0.12)
+        flash_tween.tween_property(flash, "color:a", 0.0, 0.55)
+        var special_pulse := create_tween()
+        special_pulse.set_loops(3)
+        special_pulse.tween_property(symbol, "scale", Vector2(1.35, 1.35), 0.22)
+        special_pulse.tween_property(symbol, "scale", Vector2.ONE, 0.22)
+        await get_tree().create_timer(0.75 if is_legendary else 1.1).timeout
+
+    symbol.text = "★" if not is_mythic else "✦"
+    symbol.add_theme_font_size_override("font_size", 76 if is_rare_reveal else 68)
     fruit_name.text = FruitCatalog.FRUIT_NAMES[rolled_fruit] + " • " + FruitCatalog.FRUITS[rolled_fruit]
     fruit_name.add_theme_color_override("font_color", FruitCatalog.FRUIT_COLORS[rolled_fruit])
-    rarity_label.text = "ВЫПАЛО: " + FruitCatalog.FRUIT_RARITIES[rolled_fruit]
-    rarity_label.add_theme_color_override("font_color", _fruit_rarity_color(FruitCatalog.FRUIT_RARITIES[rolled_fruit]))
+    rarity_label.text = ("ВЫПАЛО: " + final_rarity) if not is_rare_reveal else rarity_label.text
+    if not is_rare_reveal:
+        rarity_label.add_theme_color_override("font_color", _fruit_rarity_color(final_rarity))
     hint.text = "Фрукт добавлен в инвентарь: %d шт." % fruit_inventory[rolled_fruit]
     var pulse := create_tween()
-    pulse.tween_property(panel, "scale", Vector2(1.06, 1.06), 0.14)
-    pulse.tween_property(panel, "scale", Vector2.ONE, 0.18)
-    message_label.text = "ВЫПАЛ %s • %s!" % [FruitCatalog.FRUIT_RARITIES[rolled_fruit], FruitCatalog.FRUITS[rolled_fruit]]
+    pulse.tween_property(panel, "scale", Vector2(1.12, 1.12) if is_rare_reveal else Vector2(1.06, 1.06), 0.18)
+    pulse.tween_property(panel, "scale", Vector2.ONE, 0.24)
+    message_label.text = "ВЫПАЛ %s • %s!" % [final_rarity, FruitCatalog.FRUITS[rolled_fruit]]
     _update_hud()
     _save_game()
 
-    await get_tree().create_timer(1.25).timeout
+    await get_tree().create_timer(2.5 if is_mythic else (2.0 if is_legendary else 1.25)).timeout
     if is_instance_valid(roll_layer):
         roll_layer.queue_free()
     fruit_roll_in_progress = false
