@@ -61,6 +61,9 @@ var palm_sway_time := 0.0
 var merchant: Node3D
 var merchant_button: Button
 var fruit_roll_button: Button
+var game_paused := false
+var pause_layer: CanvasLayer
+var pause_status_label: Label
 var joystick_base: Panel
 var joystick_knob: Panel
 var joystick_touch := -1
@@ -172,7 +175,7 @@ func _make_menu_button(value: String, width: float, height: float, y_anchor: flo
 func _show_main_screen() -> void:
     _clear_menu_content()
     _add_centered_label("KroN", 720, 100, 0.27, -18, 82, Color(0.94, 0.98, 1.0))
-    _add_centered_label("F R U I T S", 720, 54, 0.39, -5, 30, Color(0.33, 0.86, 1.0))
+    _add_centered_label("F R U I T S   •   VERSION 1.0", 720, 54, 0.39, -5, 28, Color(0.33, 0.86, 1.0))
     _add_centered_label("ОТКРОЙ МИР • НАЙДИ СИЛУ • СТАНЬ ЛЕГЕНДОЙ", 760, 54, 0.51, 0, 19, Color(0.68, 0.78, 0.89))
     _make_menu_button("ИГРАТЬ", 420, 82, 0.68, 0, Callable(self, "_show_server_menu"), Color(0.12, 0.72, 0.92))
     _add_centered_label("3 МИРА  •  СОХРАНЕНИЕ ПРОГРЕССА  •  5 СИЛ ФРУКТОВ", 760, 42, 0.84, 0, 15, Color(0.42, 0.57, 0.68))
@@ -283,6 +286,7 @@ func _save_game() -> void:
         return
     var config := ConfigFile.new()
     config.set_value("meta", "version", 1)
+    config.set_value("meta", "game_version", "1.0.0")
     config.set_value("meta", "server", SERVER_NAMES[selected_server])
     config.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
     config.set_value("player", "level", level)
@@ -891,12 +895,17 @@ func _build_player() -> void:
     camera.look_at(player.global_position + Vector3(0, 1.0, 0), Vector3.UP)
 
 func _spawn_enemy() -> void:
-    if enemies.size() >= MAX_ENEMIES:
+    if enemies.size() >= MAX_ENEMIES or not is_instance_valid(player):
         return
     var enemy = ENEMY_SCRIPT.new()
+    # Keep encounters close to the active player, including the other islands.
     var angle := randf() * TAU
-    var radius := randf_range(8.0, 15.0)
-    enemy.position = Vector3(cos(angle) * radius, 1.0, sin(angle) * radius)
+    var radius := randf_range(9.0, 14.0)
+    var spawn_position := player.global_position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    spawn_position.x = clampf(spawn_position.x, -62.0, 62.0)
+    spawn_position.z = clampf(spawn_position.z, -62.0, 62.0)
+    spawn_position.y = 1.0
+    enemy.position = spawn_position
     enemy.setup(player, self)
     add_child(enemy)
     enemies.append(enemy)
@@ -911,7 +920,7 @@ func _build_hud() -> void:
     var labels := VBoxContainer.new()
     panel.add_child(labels)
     var title := Label.new()
-    title.text = "KroN Fruits  •  МИР ОСТРОВОВ"
+    title.text = "KroN Fruits  •  ВЕРСИЯ 1.0"
     title.add_theme_font_size_override("font_size", 19)
     labels.add_child(title)
     info_label = Label.new()
@@ -947,6 +956,20 @@ func _build_hud() -> void:
     fruit_roll_button.position = Vector2(18, 270)
     fruit_roll_button.visible = false
 
+    var pause_button := Button.new()
+    pause_button.text = "Ⅱ"
+    pause_button.anchor_left = 1.0
+    pause_button.anchor_right = 1.0
+    pause_button.anchor_top = 0.0
+    pause_button.anchor_bottom = 0.0
+    pause_button.offset_left = -102.0
+    pause_button.offset_right = -18.0
+    pause_button.offset_top = 18.0
+    pause_button.offset_bottom = 74.0
+    pause_button.add_theme_font_size_override("font_size", 25)
+    pause_button.pressed.connect(_toggle_pause)
+    layer.add_child(pause_button)
+
 func _build_virtual_joystick(layer: CanvasLayer) -> void:
     joystick_base = Panel.new()
     joystick_base.name = "MovementJoystick"
@@ -979,6 +1002,90 @@ func _build_virtual_joystick(layer: CanvasLayer) -> void:
     knob_style.set_corner_radius_all(41)
     joystick_knob.add_theme_stylebox_override("panel", knob_style)
     joystick_base.add_child(joystick_knob)
+
+func _toggle_pause() -> void:
+    if game_paused:
+        _close_pause_menu()
+    else:
+        _open_pause_menu()
+
+func _open_pause_menu() -> void:
+    if game_paused:
+        return
+    _save_game()
+    game_paused = true
+    pause_layer = CanvasLayer.new()
+    pause_layer.layer = 30
+    pause_layer.process_mode = Node.PROCESS_MODE_ALWAYS
+    add_child(pause_layer)
+
+    var shade := ColorRect.new()
+    shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+    shade.color = Color(0.008, 0.018, 0.035, 0.84)
+    shade.mouse_filter = Control.MOUSE_FILTER_STOP
+    pause_layer.add_child(shade)
+
+    var panel := PanelContainer.new()
+    panel.anchor_left = 0.5
+    panel.anchor_right = 0.5
+    panel.anchor_top = 0.5
+    panel.anchor_bottom = 0.5
+    panel.offset_left = -205.0
+    panel.offset_right = 205.0
+    panel.offset_top = -175.0
+    panel.offset_bottom = 175.0
+    var panel_style := StyleBoxFlat.new()
+    panel_style.bg_color = Color(0.025, 0.07, 0.11, 0.98)
+    panel_style.border_color = Color(0.18, 0.68, 0.86, 0.95)
+    panel_style.set_border_width_all(2)
+    panel_style.set_corner_radius_all(20)
+    panel.add_theme_stylebox_override("panel", panel_style)
+    pause_layer.add_child(panel)
+
+    var column := VBoxContainer.new()
+    column.add_theme_constant_override("separation", 15)
+    panel.add_child(column)
+
+    var title := Label.new()
+    title.text = "ИГРА НА ПАУЗЕ"
+    title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    title.add_theme_font_size_override("font_size", 30)
+    title.add_theme_color_override("font_color", Color(0.88, 0.96, 1.0))
+    column.add_child(title)
+
+    pause_status_label = Label.new()
+    pause_status_label.text = "Прогресс сохраняется автоматически"
+    pause_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    pause_status_label.add_theme_font_size_override("font_size", 15)
+    pause_status_label.add_theme_color_override("font_color", Color(0.62, 0.78, 0.88))
+    column.add_child(pause_status_label)
+
+    _make_pause_menu_button(column, "ПРОДОЛЖИТЬ", _close_pause_menu)
+    _make_pause_menu_button(column, "СОХРАНИТЬ ПРОГРЕСС", _save_from_pause)
+
+    get_tree().paused = true
+
+func _make_pause_menu_button(parent: VBoxContainer, title: String, callback: Callable) -> void:
+    var button := Button.new()
+    button.text = title
+    button.custom_minimum_size = Vector2(320.0, 62.0)
+    button.add_theme_font_size_override("font_size", 21)
+    button.pressed.connect(callback)
+    parent.add_child(button)
+
+func _save_from_pause() -> void:
+    _save_game()
+    if is_instance_valid(pause_status_label):
+        pause_status_label.text = "ПРОГРЕСС СОХРАНЁН ✓"
+
+func _close_pause_menu() -> void:
+    if not game_paused:
+        return
+    get_tree().paused = false
+    game_paused = false
+    if is_instance_valid(pause_layer):
+        pause_layer.queue_free()
+    pause_layer = null
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -1312,6 +1419,7 @@ func damage_player(amount: int) -> void:
     if health == 0:
         health = max_health
         player.global_position = Vector3(0, 1.2, 4)
+        player.velocity = Vector3.ZERO
         message_label.text = "Ты возродился! Продолжай бой."
     else:
         message_label.text = "Получен урон: -%d HP" % amount
