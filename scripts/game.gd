@@ -309,8 +309,8 @@ func _load_game_save() -> bool:
     var saved_position: Variant = config.get_value("world", "player_position", Vector3(0, 1.1, 4))
     if typeof(saved_position) == TYPE_VECTOR3:
         var safe_position: Vector3 = saved_position
-        safe_position.x = clampf(safe_position.x, -66.0, 66.0)
-        safe_position.z = clampf(safe_position.z, -66.0, 66.0)
+        safe_position.x = clampf(safe_position.x, -86.0, 86.0)
+        safe_position.z = clampf(safe_position.z, -86.0, 86.0)
         safe_position.y = clampf(safe_position.y, 0.8, 30.0)
         player.global_position = safe_position
     player.rotation.y = float(config.get_value("world", "player_rotation", 0.0))
@@ -481,8 +481,8 @@ func _physics_process(delta: float) -> void:
         player.global_position = Vector3(0, 1.2, 4)
         player.velocity = Vector3.ZERO
         message_label.text = "Ты вернулся на остров начала!"
-    player.global_position.x = clampf(player.global_position.x, -68.0, 68.0)
-    player.global_position.z = clampf(player.global_position.z, -68.0, 68.0)
+    player.global_position.x = clampf(player.global_position.x, -88.0, 88.0)
+    player.global_position.z = clampf(player.global_position.z, -88.0, 88.0)
     if move_direction.length() > 0.1:
         player.rotation.y = lerp_angle(player.rotation.y, atan2(-move_direction.x, -move_direction.z), delta * 11.0)
     if player_visual:
@@ -543,16 +543,20 @@ func _build_world() -> void:
     add_child(sun)
 
     # Deep blue ocean surrounding the archipelago.
-    _make_cylinder(105.0, 0.7, Vector3(0, -1.65, 0), Color(0.025, 0.25, 0.42), false)
+    _make_cylinder(145.0, 0.7, Vector3(0, -1.65, 0), Color(0.025, 0.25, 0.42), false)
     _make_island(Vector3.ZERO, 25.0, Color(0.18, 0.49, 0.22))
     _make_island(Vector3(43, 0, 0), 13.0, Color(0.24, 0.56, 0.25))
     _make_island(Vector3(-43, 0, -12), 14.0, Color(0.14, 0.39, 0.18))
     _make_island(Vector3(0, 0, -49), 16.0, Color(0.43, 0.34, 0.24))
+    _make_island(Vector3(48, 0, -43), 13.0, Color(0.72, 0.64, 0.34))
+    _make_island(Vector3(-58, 0, 42), 14.0, Color(0.30, 0.37, 0.52))
 
     # Walkable wooden bridges connect all islands.
     _make_box("Merchant Bridge", Vector3(27.5, 0.12, 0), Vector3(16, 0.38, 4.8), Color(0.43, 0.25, 0.12))
     _make_box("Jungle Bridge", Vector3(-38.5, 0.12, -7), Vector3(27, 0.38, 4.8), Color(0.43, 0.25, 0.12))
     _make_box("Volcano Bridge", Vector3(0, 0.12, -33), Vector3(4.8, 0.38, 16), Color(0.43, 0.25, 0.12))
+    _make_bridge_between(Vector3(8, 0.12, -49), Vector3(38, 0.12, -43), 4.8, "Second Sea Bridge")
+    _make_bridge_between(Vector3(-48, 0.12, -12), Vector3(-50, 0.12, 30), 4.8, "Third Sea Bridge")
     for i in range(12):
         var x := 20.5 + float(i) * 1.25
         _make_box("Bridge Rail", Vector3(x, 0.65, 2.35), Vector3(0.18, 0.85, 0.18), Color(0.28, 0.16, 0.09))
@@ -600,6 +604,32 @@ func _build_world() -> void:
         crystal.material_override = cm
         add_child(crystal)
     _make_box("Jungle Ruin", Vector3(-43, 1.2, -18), Vector3(5, 2.4, 2.0), Color(0.36, 0.42, 0.28))
+
+    # Second Sea: golden dunes, a harbor and an ancient lighthouse.
+    _make_box("Second Sea Harbor", Vector3(48, 0.8, -43), Vector3(9, 1.6, 5), Color(0.48, 0.34, 0.18))
+    _make_box("Second Sea Lighthouse", Vector3(52, 3.2, -48), Vector3(3.2, 6.4, 3.2), Color(0.82, 0.75, 0.55))
+    _make_box("Second Sea Lighthouse Roof", Vector3(52, 6.6, -48), Vector3(4.0, 0.55, 4.0), Color(0.48, 0.13, 0.08))
+    _make_world_sign(Vector3(48, 3.0, -33), "ВТОРОЕ МОРЕ • УРОВЕНЬ 15", Color(1.0, 0.78, 0.28))
+    for i in range(10):
+        _make_rock(Vector3(48 + randf_range(-9, 9), 0.35, -43 + randf_range(-9, 9)))
+
+    # Third Sea: cold cliffs, ancient ruins and glowing blue crystals.
+    _make_box("Third Sea Citadel", Vector3(-58, 1.8, 42), Vector3(8, 3.6, 6), Color(0.28, 0.34, 0.46))
+    _make_box("Third Sea Citadel Roof", Vector3(-58, 3.9, 42), Vector3(10, 0.55, 7), Color(0.12, 0.18, 0.29))
+    _make_world_sign(Vector3(-58, 4.4, 32), "ТРЕТЬЕ МОРЕ • УРОВЕНЬ 30", Color(0.45, 0.85, 1.0))
+    for i in range(14):
+        var crystal := MeshInstance3D.new()
+        var crystal_mesh := PrismMesh.new()
+        crystal_mesh.size = Vector3(0.8, randf_range(1.5, 3.2), 0.8)
+        crystal.mesh = crystal_mesh
+        crystal.position = Vector3(-58 + randf_range(-11, 11), 1.1, 42 + randf_range(-11, 11))
+        crystal.rotation.y = randf() * TAU
+        var crystal_mat := StandardMaterial3D.new()
+        crystal_mat.albedo_color = Color(0.22, 0.68, 0.95)
+        crystal_mat.emission_enabled = true
+        crystal_mat.emission = Color(0.08, 0.34, 0.72)
+        crystal.material_override = crystal_mat
+        add_child(crystal)
 
     # Volcanic island: dark stone, lava glow and a central volcano.
     var volcano := MeshInstance3D.new()
@@ -757,6 +787,38 @@ func _make_glow_mushroom(pos: Vector3, tint: Color) -> void:
     cap_mat.emission = tint * 0.65
     cap.material_override = cap_mat
     add_child(cap)
+
+func _make_bridge_between(start: Vector3, finish: Vector3, width: float, bridge_name: String) -> void:
+    var delta := finish - start
+    var bridge := StaticBody3D.new()
+    bridge.name = bridge_name
+    bridge.position = (start + finish) * 0.5
+    bridge.rotation.y = -atan2(delta.z, delta.x)
+    var visual := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(delta.length(), 0.38, width)
+    visual.mesh = mesh
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.43, 0.25, 0.12)
+    material.roughness = 0.88
+    visual.material_override = material
+    bridge.add_child(visual)
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = mesh.size
+    collision.shape = shape
+    bridge.add_child(collision)
+    add_child(bridge)
+
+func _make_world_sign(pos: Vector3, text_value: String, tint: Color) -> void:
+    var sign := Label3D.new()
+    sign.text = text_value
+    sign.position = pos
+    sign.font_size = 44
+    sign.modulate = tint
+    sign.outline_size = 10
+    sign.no_depth_test = true
+    add_child(sign)
 
 func _make_island(center: Vector3, radius: float, grass_color: Color) -> void:
     _make_cylinder(radius, 1.0, center + Vector3(0, -0.5, 0), Color(0.78, 0.65, 0.43), true)
@@ -974,6 +1036,8 @@ func _spawn_enemy() -> void:
     var market_distance := player_point.distance_to(Vector2(43.0, 0.0))
     var jungle_distance := player_point.distance_to(Vector2(-43.0, -12.0))
     var volcano_distance := player_point.distance_to(Vector2(0.0, -51.0))
+    var second_sea_distance := player_point.distance_to(Vector2(48.0, -43.0))
+    var third_sea_distance := player_point.distance_to(Vector2(-58.0, 42.0))
 
     var enemy_title := "Пляжный головорез"
     var enemy_level := 1
@@ -992,6 +1056,18 @@ func _spawn_enemy() -> void:
         shirt_tint = Color(0.10, 0.42, 0.18)
         skin_tint = Color(0.72, 0.49, 0.30)
         pants_tint = Color(0.15, 0.24, 0.12)
+    elif second_sea_distance < 13.0:
+        enemy_title = "Пустынный страж"
+        enemy_level = 15
+        shirt_tint = Color(0.76, 0.48, 0.12)
+        skin_tint = Color(0.72, 0.48, 0.30)
+        pants_tint = Color(0.28, 0.19, 0.09)
+    elif third_sea_distance < 14.0:
+        enemy_title = "Ледяной адмирал"
+        enemy_level = 30
+        shirt_tint = Color(0.12, 0.42, 0.72)
+        skin_tint = Color(0.65, 0.78, 0.9)
+        pants_tint = Color(0.08, 0.16, 0.30)
     elif market_distance < 13.0:
         enemy_title = "Рыночный налётчик"
         enemy_level = 3
@@ -1008,8 +1084,8 @@ func _spawn_enemy() -> void:
     var angle := randf() * TAU
     var radius := randf_range(5.0, 7.5)
     var spawn_position := player.global_position + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-    spawn_position.x = clampf(spawn_position.x, -62.0, 62.0)
-    spawn_position.z = clampf(spawn_position.z, -62.0, 62.0)
+    spawn_position.x = clampf(spawn_position.x, -88.0, 88.0)
+    spawn_position.z = clampf(spawn_position.z, -88.0, 88.0)
     spawn_position.y = 1.0
     enemy.position = spawn_position
     enemy.setup(player, self, "АДМИРАЛ МАГМЫ • БОСС" if spawn_boss else enemy_title, 15 if spawn_boss else enemy_level, Color(0.55, 0.08, 0.025) if spawn_boss else shirt_tint, Color(1.0, 0.34, 0.08) if spawn_boss else skin_tint, Color(0.16, 0.055, 0.035) if spawn_boss else pants_tint, spawn_boss)
