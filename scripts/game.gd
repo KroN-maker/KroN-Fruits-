@@ -1013,15 +1013,17 @@ func _build_hud() -> void:
     labels.add_child(info_label)
     health_label = Label.new()
     labels.add_child(health_label)
-    health_bar = _make_status_bar(390.0, Color(0.12, 0.88, 0.26))
+    health_bar = _make_status_bar(340.0, Color(0.12, 0.88, 0.26))
     labels.add_child(health_bar)
     stamina_label = Label.new()
     labels.add_child(stamina_label)
-    stamina_bar = _make_status_bar(390.0, Color(0.12, 0.66, 1.0))
+    stamina_bar = _make_status_bar(340.0, Color(0.12, 0.66, 1.0))
     labels.add_child(stamina_bar)
     message_label = Label.new()
     message_label.text = "Побеждай врагов и собирай монеты!"
-    message_label.position = Vector2(18, 112)
+    message_label.position = Vector2(18, 194)
+    message_label.size = Vector2(720, 30)
+    message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     message_label.add_theme_font_size_override("font_size", 16)
     layer.add_child(message_label)
     _build_virtual_joystick(layer)
@@ -1031,11 +1033,11 @@ func _build_hud() -> void:
     skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
     ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
     mastery_label = Label.new()
-    mastery_label.position = Vector2(18, 205)
+    mastery_label.position = Vector2(18, 224)
     mastery_label.add_theme_font_size_override("font_size", 14)
     layer.add_child(mastery_label)
     quest_label = Label.new()
-    quest_label.position = Vector2(18, 235)
+    quest_label.position = Vector2(18, 250)
     quest_label.size = Vector2(390, 54)
     quest_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
     quest_label.add_theme_font_size_override("font_size", 14)
@@ -1045,20 +1047,20 @@ func _build_hud() -> void:
     quest_button.anchor_right = 0.0
     quest_button.anchor_top = 0.0
     quest_button.anchor_bottom = 0.0
-    quest_button.position = Vector2(18, 295)
+    quest_button.position = Vector2(18, 312)
     merchant_button = _make_action_button(layer, "ТОРГОВЕЦ • 15 МОНЕТ", Vector2(-160, -390), Vector2(190, 58), _trade_with_merchant)
     merchant_button.anchor_left = 0.0
     merchant_button.anchor_right = 0.0
     merchant_button.anchor_top = 0.0
     merchant_button.anchor_bottom = 0.0
-    merchant_button.position = Vector2(18, 360)
+    merchant_button.position = Vector2(18, 372)
     merchant_button.visible = false
     fruit_roll_button = _make_action_button(layer, "КРУТИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
     fruit_roll_button.anchor_left = 0.0
     fruit_roll_button.anchor_right = 0.0
     fruit_roll_button.anchor_top = 0.0
     fruit_roll_button.anchor_bottom = 0.0
-    fruit_roll_button.position = Vector2(18, 425)
+    fruit_roll_button.position = Vector2(18, 436)
     fruit_roll_button.visible = false
 
     var pause_button := Button.new()
@@ -1230,8 +1232,8 @@ func _make_bat_model(parent: Node3D, local_position: Vector3, scale_value: float
 func _spawn_bat_drop(world_position: Vector3) -> void:
     var drop := Node3D.new()
     drop.name = "DroppedBat"
-    drop.global_position = world_position + Vector3(0.0, 0.35, 0.0)
     add_child(drop)
+    drop.global_position = world_position + Vector3(0.0, 0.35, 0.0)
     _make_bat_model(drop, Vector3.ZERO, 1.0)
     bat_drops.append(drop)
     message_label.text = "Враг выронил биту! Подбери её."
@@ -1697,7 +1699,7 @@ func on_enemy_defeated(enemy: Node3D) -> void:
 
 func _update_hud() -> void:
     if info_label:
-        info_label.text = "Уровень %d   XP %d/%d   Монеты %d" % [level, xp, level * 100, coins]
+        info_label.text = "Уровень %d   XP %d/%d   Монеты %d%s" % [level, xp, level * 100, coins, "   •   БИТА" if bat_owned else ""]
     if health_label:
         health_label.text = "ЗДОРОВЬЕ  %d / %d" % [health, max_health]
     if health_bar:
@@ -1715,7 +1717,7 @@ func _update_hud() -> void:
         if quest_index >= QUEST_NAMES.size():
             quest_label.text = "КВЕСТЫ: ВСЁ ВЫПОЛНЕНО ✓"
         elif not quest_active:
-            quest_label.text = "КВЕСТ: %s • %s • НАГРАДА %d МОНЕТ" % [QUEST_NAMES[quest_index], QUEST_OBJECTIVES[quest_index], QUEST_REWARDS_COINS[quest_index]]
+            quest_label.text = "КВЕСТ: %s • %s • НАГРАДА %d МОНЕТ / %d XP" % [QUEST_NAMES[quest_index], QUEST_OBJECTIVES[quest_index], QUEST_REWARDS_COINS[quest_index], QUEST_REWARDS_XP[quest_index]]
         else:
             quest_label.text = "КВЕСТ: %s • %d / %d" % [QUEST_NAMES[quest_index], quest_progress, QUEST_REQUIREMENTS[quest_index]]
     if quest_button:
