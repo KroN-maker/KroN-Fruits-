@@ -1150,7 +1150,7 @@ func _make_merchant(pos: Vector3) -> void:
     _make_block(merchant, "MerchantArmL", Vector3(0.28, 0.78, 0.3), Vector3(-0.6, 0.55, 0), skin)
     _make_block(merchant, "MerchantArmR", Vector3(0.28, 0.78, 0.3), Vector3(0.6, 0.55, 0), skin)
     var sign := Label3D.new()
-    sign.text = "ТОРГОВЕЦ ФРУКТАМИ\nСЛУЧАЙНЫЙ ФРУКТ • 1000 МОНЕТ"
+    sign.text = "ТОРГОВЕЦ ФРУКТАМИ\nСЛУЧАЙНЫЙ ФРУКТ • 100 МОНЕТ"
     sign.position = Vector3(0, 2.6, 0)
     sign.font_size = 48
     sign.modulate = Color(1.0, 0.86, 0.25)
@@ -1493,7 +1493,7 @@ func _build_hud() -> void:
     merchant_button.anchor_bottom = 0.0
     merchant_button.position = Vector2(18, 372)
     merchant_button.visible = false
-    fruit_roll_button = _make_action_button(layer, "ВЫБИТЬ ФРУКТ • 1000", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
+    fruit_roll_button = _make_action_button(layer, "ВЫБИТЬ ФРУКТ • 100", Vector2(-160, -458), Vector2(220, 58), _roll_random_fruit)
     fruit_roll_button.anchor_left = 0.0
     fruit_roll_button.anchor_right = 0.0
     fruit_roll_button.anchor_top = 0.0
@@ -1827,10 +1827,10 @@ func _roll_random_fruit() -> void:
     if not is_instance_valid(merchant) or player.global_position.distance_to(merchant.global_position) > 6.0:
         message_label.text = "Найди торговца на восточном острове!"
         return
-    if coins < 1000:
-        message_label.text = "Торговец: нужно 1000 монет, у тебя %d." % coins
+    if coins < 100:
+        message_label.text = "Торговец: нужно 100 монет, у тебя %d." % coins
         return
-    coins -= 1000
+    coins -= 100
     var roll := randi_range(1, 100)
     var cumulative := 0
     var rolled_fruit := 0
@@ -1893,7 +1893,7 @@ func _cycle_fruit() -> void:
             has_fruit = true
             break
     if not has_fruit:
-        message_label.text = "У тебя пока нет фрукта. Купи случайный у торговца за 1000 монет!"
+        message_label.text = "У тебя пока нет фрукта. Купи случайный у торговца за 100 монет!"
         return
     for step in range(1, FRUITS.size() + 1):
         var candidate := (current_fruit + step) % FRUITS.size()
@@ -1916,7 +1916,7 @@ func _cycle_skill() -> void:
 
 func _use_fruit_ability() -> void:
     if fruit_inventory[current_fruit] <= 0:
-        message_label.text = "У тебя нет фрукта! Купи случайный у торговца за 1000 монет."
+        message_label.text = "У тебя нет фрукта! Купи случайный у торговца за 100 монет."
         return
     if fruit_cooldown > 0.0:
         message_label.text = "Навык перезаряжается!"
@@ -2278,4 +2278,4 @@ func _update_hud() -> void:
     if fruit_roll_button:
         var near_merchant := is_instance_valid(merchant) and is_instance_valid(player) and player.global_position.distance_to(merchant.global_position) <= 6.0
         fruit_roll_button.visible = near_merchant
-        fruit_roll_button.text = "КРУТИТЬ ФРУКТ • 1000"
+        fruit_roll_button.text = "КРУТИТЬ ФРУКТ • 100"
