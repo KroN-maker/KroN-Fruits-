@@ -1054,7 +1054,7 @@ func _refresh_stats_menu() -> void:
         var line := HBoxContainer.new()
         line.custom_minimum_size = Vector2(0, 54)
         var label := Label.new()
-        label.text = "%s • %d\\n%s" % [entry[1], entry[2], entry[3]]
+        label.text = "%s • %d\n%s" % [entry[1], entry[2], entry[3]]
         label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
         label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
         line.add_child(label)
