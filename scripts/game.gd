@@ -52,6 +52,9 @@ var right_arm: Node3D
 var left_leg: Node3D
 var right_leg: Node3D
 var walk_time := 0.0
+var attack_anim_time := 0.0
+var cast_anim_time := 0.0
+var hurt_anim_time := 0.0
 
 func _ready() -> void:
     randomize()
@@ -89,6 +92,9 @@ func _process(delta: float) -> void:
     ember_cooldown = maxf(0.0, ember_cooldown - delta)
     fruit_cooldown = maxf(0.0, fruit_cooldown - delta)
     invulnerability = maxf(0.0, invulnerability - delta)
+    attack_anim_time = maxf(0.0, attack_anim_time - delta)
+    cast_anim_time = maxf(0.0, cast_anim_time - delta)
+    hurt_anim_time = maxf(0.0, hurt_anim_time - delta)
     spawn_timer = maxf(0.0, spawn_timer - delta)
     if enemies.size() < STARTING_ENEMIES and spawn_timer <= 0.0:
         spawn_timer = 2.0
@@ -125,11 +131,22 @@ func _physics_process(delta: float) -> void:
         var moving := Vector2(player.velocity.x, player.velocity.z).length() > 0.5
         walk_time += delta * (10.0 if moving else 2.0)
         var swing := sin(walk_time) * (0.62 if moving else 0.025)
-        left_arm.rotation.x = swing
-        right_arm.rotation.x = -swing
+        var attack_pose := 0.0
+        if attack_anim_time > 0.0:
+            attack_pose = -sin((1.0 - attack_anim_time / 0.34) * PI) * 1.65
+        var cast_pose := 0.0
+        if cast_anim_time > 0.0:
+            cast_pose = -sin((1.0 - cast_anim_time / 0.62) * PI) * 1.25
+        left_arm.rotation.x = swing * 0.8
+        right_arm.rotation.x = -swing * 0.8 + attack_pose + cast_pose
+        left_arm.rotation.z = 0.0
+        right_arm.rotation.z = -0.12 if cast_anim_time > 0.0 else 0.0
         left_leg.rotation.x = -swing
         right_leg.rotation.x = swing
-        player_visual.position.y = 0.04 + (absf(sin(walk_time * 2.0)) * 0.045 if moving else 0.0)
+        player_visual.position.y = 0.04 + (absf(sin(walk_time * 2.0)) * 0.045 if moving else sin(walk_time) * 0.012)
+        player_visual.rotation.z = sin(walk_time * 0.5) * 0.025 if moving else 0.0
+        if hurt_anim_time > 0.0:
+            player_visual.rotation.z += sin(hurt_anim_time * 45.0) * 0.12
     var target := player.global_position + Vector3(0, 1.25, 0)
     var orbit := Vector3(sin(camera_yaw) * cos(camera_pitch), sin(camera_pitch), cos(camera_yaw) * cos(camera_pitch)) * camera_distance
     var desired_camera := target + orbit
@@ -366,7 +383,12 @@ func _build_hud() -> void:
     _make_hold_button(layer, "▶", Vector2(168, -122), Vector2(64, 64), "right", Vector2(1, 0))
     _make_action_button(layer, "УДАР", Vector2(-160, -105), Vector2(132, 64), _basic_attack)
     fruit_button = _make_action_button(layer, "🍎 EMBER", Vector2(-160, -180), Vector2(150, 58), _cycle_fruit)
-    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)n    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)n    mastery_label = Label.new()n    mastery_label.position = Vector2(18, 145)n    mastery_label.add_theme_font_size_override("font_size", 15)n    layer.add_child(mastery_label)
+    skill_button = _make_action_button(layer, "НАВЫК 1/5 ▶", Vector2(-160, -316), Vector2(150, 58), _cycle_skill)
+    ember_button = _make_action_button(layer, "СПОСОБНОСТЬ", Vector2(-160, -248), Vector2(150, 58), _use_fruit_ability)
+    mastery_label = Label.new()
+    mastery_label.position = Vector2(18, 145)
+    mastery_label.add_theme_font_size_override("font_size", 15)
+    layer.add_child(mastery_label)
 
 func _make_hold_button(layer: CanvasLayer, title: String, offset: Vector2, size: Vector2, key: String, direction: Vector2) -> void:
     var button := Button.new()
@@ -400,6 +422,7 @@ func _basic_attack() -> void:
     if attack_cooldown > 0.0:
         return
     attack_cooldown = 0.48
+    attack_anim_time = 0.34
     _damage_nearby(22, 2.6, false)
 
 func _cycle_fruit() -> void:
@@ -422,6 +445,7 @@ func _use_fruit_ability() -> void:
         message_label.text = "Нужно мастерство %d для этого навыка!" % required_mastery
         return
     fruit_cooldown = maxf(2.5, 7.0 - float(current_skill) * 0.65)
+    cast_anim_time = 0.62
     var damage: int = SKILL_DAMAGE[current_fruit][current_skill]
     var radius: float = SKILL_RADIUS[current_fruit][current_skill]
     var hits := 0
@@ -435,13 +459,16 @@ func _use_fruit_ability() -> void:
             if current_skill >= 2: _show_ice_spikes()
         2:
             hits = _damage_nearby(damage, radius, true)
-            _show_lightning()\n            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[2], 36 + current_skill * 8, 3.2, 0.12, 0.65)
+            _show_lightning()
+            _spawn_particle_burst(player.global_position + Vector3(0, 1.0, 0), FRUIT_COLORS[2], 36 + current_skill * 8, 3.2, 0.12, 0.65)
         3:
             hits = _damage_nearby(damage, radius, true)
-            _show_vines()\n            _spawn_particle_burst(player.global_position, FRUIT_COLORS[3], 30 + current_skill * 7, 2.8, 0.14, 0.85)
+            _show_vines()
+            _spawn_particle_burst(player.global_position, FRUIT_COLORS[3], 30 + current_skill * 7, 2.8, 0.14, 0.85)
         4:
             hits = _damage_nearby(damage, radius, true)
-            _show_fruit_impact(FRUIT_COLORS[4], radius, current_skill)\n            _spawn_particle_burst(player.global_position + Vector3(0, 0.5, 0), Color(0.55, 0.9, 1.0), 40 + current_skill * 8, 3.5, 0.13, 0.9)
+            _show_fruit_impact(FRUIT_COLORS[4], radius, current_skill)
+            _spawn_particle_burst(player.global_position + Vector3(0, 0.5, 0), Color(0.55, 0.9, 1.0), 40 + current_skill * 8, 3.5, 0.13, 0.9)
     if hits > 0:
         fruit_mastery[current_fruit] += hits * (5 + current_skill * 2)
         message_label.text = "%s! +%d мастерства" % [FRUIT_SKILLS[current_fruit][current_skill], hits * (5 + current_skill * 2)]
@@ -637,6 +664,7 @@ func damage_player(amount: int) -> void:
     if invulnerability > 0.0 or health <= 0:
         return
     health = maxi(0, health - amount)
+    hurt_anim_time = 0.28
     invulnerability = 0.65
     if health == 0:
         health = max_health
