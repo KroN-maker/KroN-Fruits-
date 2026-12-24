@@ -234,13 +234,71 @@ func _make_menu_button(value: String, width: float, height: float, y_anchor: flo
     menu_content.add_child(button)
     return button
 
+func _make_anchored_menu_button(value: String, left_anchor: float, right_anchor: float, top_anchor: float, bottom_anchor: float, callback: Callable, accent: Color) -> Button:
+    var button := Button.new()
+    button.text = value
+    button.anchor_left = left_anchor
+    button.anchor_right = right_anchor
+    button.anchor_top = top_anchor
+    button.anchor_bottom = bottom_anchor
+    button.offset_left = 0
+    button.offset_right = 0
+    button.offset_top = 0
+    button.offset_bottom = 0
+    button.add_theme_font_size_override("font_size", 18)
+    button.add_theme_color_override("font_color", Color(0.95, 0.98, 1.0))
+    button.add_theme_stylebox_override("normal", _menu_button_style(Color(0.035, 0.085, 0.14, 0.96), accent))
+    button.add_theme_stylebox_override("hover", _menu_button_style(Color(0.07, 0.17, 0.24, 1.0), Color(0.35, 0.85, 1.0)))
+    button.add_theme_stylebox_override("pressed", _menu_button_style(Color(0.09, 0.23, 0.28, 1.0), Color(0.6, 0.94, 1.0)))
+    button.pressed.connect(callback)
+    menu_content.add_child(button)
+    return button
+
 func _show_main_screen() -> void:
     _clear_menu_content()
-    _add_centered_label("KroN", 720, 100, 0.27, -18, 82, Color(0.94, 0.98, 1.0))
-    _add_centered_label("F R U I T S   •   VERSION 1.0", 720, 54, 0.39, -5, 28, Color(0.33, 0.86, 1.0))
-    _add_centered_label("ОТКРОЙ МИР • НАЙДИ СИЛУ • СТАНЬ ЛЕГЕНДОЙ", 760, 54, 0.51, 0, 19, Color(0.68, 0.78, 0.89))
-    _make_menu_button("ИГРАТЬ", 420, 82, 0.68, 0, Callable(self, "_show_server_menu"), Color(0.12, 0.72, 0.92))
-    _add_centered_label("3 МИРА  •  СОХРАНЕНИЕ ПРОГРЕССА  •  5 СИЛ ФРУКТОВ", 760, 42, 0.84, 0, 15, Color(0.42, 0.57, 0.68))
+    var title := Label.new()
+    title.text = "KroN Fruits"
+    title.anchor_left = 0.06
+    title.anchor_right = 0.52
+    title.anchor_top = 0.08
+    title.anchor_bottom = 0.32
+    title.add_theme_font_size_override("font_size", 54)
+    title.add_theme_color_override("font_color", Color(0.94, 0.98, 1.0))
+    menu_content.add_child(title)
+    var subtitle := Label.new()
+    subtitle.text = "ОТКРОЙ МИР • НАЙДИ СИЛУ"
+    subtitle.anchor_left = 0.07
+    subtitle.anchor_right = 0.49
+    subtitle.anchor_top = 0.31
+    subtitle.anchor_bottom = 0.43
+    subtitle.add_theme_font_size_override("font_size", 17)
+    subtitle.add_theme_color_override("font_color", Color(0.33, 0.86, 1.0))
+    menu_content.add_child(subtitle)
+    _make_anchored_menu_button("PLAY  ▶", 0.08, 0.43, 0.53, 0.75, Callable(self, "_show_server_menu"), Color(0.12, 0.72, 0.92))
+    var server_title := Label.new()
+    server_title.text = "ВЫБЕРИ СЕРВЕР"
+    server_title.anchor_left = 0.59
+    server_title.anchor_right = 0.96
+    server_title.anchor_top = 0.06
+    server_title.anchor_bottom = 0.18
+    server_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+    server_title.add_theme_font_size_override("font_size", 22)
+    server_title.add_theme_color_override("font_color", Color(0.33, 0.86, 1.0))
+    menu_content.add_child(server_title)
+    for i in range(SERVER_NAMES.size()):
+        var top := 0.20 + float(i) * 0.245
+        var card_text := str(SERVER_NAMES[i]) + "\\n" + _server_save_summary(i)
+        var card := _make_anchored_menu_button(card_text, 0.58, 0.97, top, top + 0.205, Callable(self, "_select_server").bind(i), Color(0.12 + float(i) * 0.07, 0.62, 0.82))
+        card.add_theme_font_size_override("font_size", 14)
+    var footer := Label.new()
+    footer.text = "3 ОСТРОВА • 3 МОРЯ • СОХРАНЕНИЕ ПРОГРЕССА"
+    footer.anchor_left = 0.06
+    footer.anchor_right = 0.52
+    footer.anchor_top = 0.84
+    footer.anchor_bottom = 0.95
+    footer.add_theme_font_size_override("font_size", 13)
+    footer.add_theme_color_override("font_color", Color(0.42, 0.57, 0.68))
+    menu_content.add_child(footer)
 
 func _server_save_summary(server_id: int) -> String:
     var config := ConfigFile.new()
