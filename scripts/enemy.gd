@@ -21,6 +21,8 @@ var leg_r: Node3D
 var avatar: Node3D
 var hit_timer := 0.0
 var attack_anim := 0.0
+var knockback_time := 0.0
+var knockback_velocity := Vector3.ZERO
 var name_label: Label3D
 
 func setup(player: Node3D, game_node: Node, display_name: String = "Пляжный головорез", level_value: int = 1, shirt_tint: Color = Color(0.65, 0.08, 0.07), skin_tint: Color = Color(0.82, 0.19, 0.16), pants_tint: Color = Color(0.24, 0.08, 0.08), boss_value: bool = false) -> void:
@@ -155,7 +157,12 @@ func _physics_process(delta: float) -> void:
     var offset := target.global_position - global_position
     offset.y = 0.0
     var moving := offset.length() > 2.15
-    if moving:
+    if knockback_time > 0.0:
+        knockback_time = maxf(0.0, knockback_time - delta)
+        velocity.x = knockback_velocity.x
+        velocity.z = knockback_velocity.z
+        knockback_velocity = knockback_velocity.move_toward(Vector3.ZERO, 18.0 * delta)
+    elif moving:
         var direction := offset.normalized()
         # Gentle separation keeps enemy avatars from stacking on each other.
         var separation := Vector3.ZERO
@@ -205,6 +212,12 @@ func take_damage(amount: int) -> void:
         return
     health -= amount
     hit_timer = 0.22
+    if is_instance_valid(target):
+        var push_direction := global_position - target.global_position
+        push_direction.y = 0.0
+        if push_direction.length() > 0.01:
+            knockback_velocity = push_direction.normalized() * (7.5 if is_boss else 5.5)
+            knockback_time = 0.16 if is_boss else 0.20
     if health <= 0:
         alive = false
         set_physics_process(false)
