@@ -287,7 +287,7 @@ func _show_main_screen() -> void:
     menu_content.add_child(server_title)
     for i in range(SERVER_NAMES.size()):
         var top := 0.20 + float(i) * 0.245
-        var card_text := str(SERVER_NAMES[i]) + "\\n" + _server_save_summary(i)
+        var card_text := str(SERVER_NAMES[i]) + "\n" + _server_save_summary(i)
         var card := _make_anchored_menu_button(card_text, 0.58, 0.97, top, top + 0.205, Callable(self, "_select_server").bind(i), Color(0.12 + float(i) * 0.07, 0.62, 0.82))
         card.add_theme_font_size_override("font_size", 14)
     var footer := Label.new()
