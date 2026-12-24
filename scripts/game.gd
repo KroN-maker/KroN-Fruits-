@@ -324,7 +324,7 @@ func _save_game() -> void:
         return
     var config := ConfigFile.new()
     config.set_value("meta", "version", 1)
-    config.set_value("meta", "game_version", "1.0.0")
+    config.set_value("meta", "game_version", "1.2.0")
     config.set_value("meta", "server", SERVER_NAMES[selected_server])
     config.set_value("meta", "saved_at", Time.get_datetime_string_from_system())
     config.set_value("player", "level", level)
@@ -1102,7 +1102,7 @@ func _build_hud() -> void:
     var labels := VBoxContainer.new()
     panel.add_child(labels)
     var title := Label.new()
-    title.text = "KroN Fruits  •  ВЕРСИЯ 1.0"
+    title.text = "KroN Fruits  •  ВЕРСИЯ 1.2"
     title.add_theme_font_size_override("font_size", 19)
     labels.add_child(title)
     info_label = Label.new()
